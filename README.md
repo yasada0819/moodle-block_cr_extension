@@ -11,6 +11,7 @@ Status: alpha. Radar chart only.
 | Block | Lists the reports of this course that have charts and that you may view. Managers also get a link to the management page. No settings. |
 | `manage.php?courseid=` | Reports you may manage (as in Configurable Reports) and their charts: add, edit, delete. |
 | `edit.php?reportid=` | Choose a chart type, then set it up with the report's columns as pull-downs. |
+| `copy.php?courseid=` | Copy reports (and their charts) from another course into this course. The destination is always this course; you choose the source course, then the reports. Needs `managereports` here. |
 | `view.php?id=` | Charts, rows (paged) and download (Moodle dataformats). Takes the place of viewreport.php; viewreport.php keeps working. |
 
 Chart definitions are stored per report in `block_cr_extension_chart`, so the block, the view page and later the dashboard share them.
