@@ -1,0 +1,99 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Charts of the SQL reports in a course.
+ *
+ * Lists the reports the user may manage in Configurable Reports, with their
+ * charts. Reports themselves are still created in Configurable Reports.
+ *
+ * @package    block_cr_extension
+ * @copyright  2026 yasada0819
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+use block_cr_extension\local\access;
+use block_cr_extension\local\chart_definition;
+
+require(__DIR__ . '/../../config.php');
+require_once($CFG->dirroot . '/blocks/configurable_reports/locallib.php');
+
+$courseid = optional_param('courseid', SITEID, PARAM_INT);
+$course = get_course($courseid);
+
+if ((int) $course->id === SITEID) {
+    require_login();
+} else {
+    require_login($course);
+}
+$context = access::course_context((int) $course->id);
+if (!access::can_manage_any($context)) {
+    throw new required_capability_exception($context, 'block/configurable_reports:managereports', 'nopermissions', '');
+}
+
+$url = new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => $course->id]);
+$PAGE->set_url($url);
+$PAGE->set_context($context);
+$PAGE->set_pagelayout('incourse');
+$PAGE->set_title(get_string('managecharts', 'block_cr_extension'));
+$PAGE->set_heading(format_string($course->fullname));
+
+$reports = array_filter(cr_get_my_reports((int) $course->id, (int) $USER->id, false),
+    static fn($r) => $r->type === 'sql');
+
+echo $OUTPUT->header();
+echo $OUTPUT->heading(get_string('managecharts', 'block_cr_extension'));
+
+$crmanage = new moodle_url('/blocks/configurable_reports/managereport.php', ['courseid' => $course->id]);
+echo html_writer::tag('p', html_writer::link($crmanage, get_string('managereportsincr', 'block_cr_extension')));
+
+if (!$reports) {
+    echo $OUTPUT->notification(get_string('noreports', 'block_cr_extension'), 'info', false);
+    echo $OUTPUT->footer();
+    die;
+}
+
+$table = new html_table();
+$table->head = [
+    get_string('report', 'block_cr_extension'),
+    get_string('charts', 'block_cr_extension'),
+    get_string('actions'),
+];
+$table->attributes['class'] = 'generaltable';
+
+foreach ($reports as $report) {
+    $items = [];
+    foreach (chart_definition::get_for_report((int) $report->id) as $chart) {
+        $edit = new moodle_url('/blocks/cr_extension/edit.php',
+            ['reportid' => $report->id, 'id' => $chart->id, 'courseid' => $course->id]);
+        $delete = new moodle_url('/blocks/cr_extension/edit.php',
+            ['reportid' => $report->id, 'delete' => $chart->id, 'courseid' => $course->id]);
+        $items[] = format_string($chart->name) . ' (' . get_string('chart_' . $chart->charttype, 'block_cr_extension') . ') ' .
+            $OUTPUT->action_icon($edit, new pix_icon('t/edit', get_string('edit'))) .
+            $OUTPUT->action_icon($delete, new pix_icon('t/delete', get_string('delete')));
+    }
+    $charts = $items ? html_writer::alist($items, ['class' => 'list-unstyled mb-0']) :
+        html_writer::span(get_string('nocharts', 'block_cr_extension'), 'text-muted');
+
+    $add = new moodle_url('/blocks/cr_extension/edit.php', ['reportid' => $report->id, 'courseid' => $course->id]);
+    $view = new moodle_url('/blocks/cr_extension/view.php', ['id' => $report->id, 'courseid' => $course->id]);
+    $actions = html_writer::link($add, get_string('addchart', 'block_cr_extension'), ['class' => 'btn btn-secondary btn-sm me-1']) .
+        html_writer::link($view, get_string('view'), ['class' => 'btn btn-secondary btn-sm']);
+
+    $table->data[] = [format_string($report->name), $charts, $actions];
+}
+echo html_writer::table($table);
+echo $OUTPUT->footer();

@@ -16,24 +16,182 @@
 
 namespace block_cr_extension\privacy;
 
+use core_privacy\local\metadata\collection;
+use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
+use core_privacy\local\request\contextlist;
+use core_privacy\local\request\transform;
+use core_privacy\local\request\userlist;
+use core_privacy\local\request\writer;
+
 /**
- * Privacy provider: this block stores no personal data of its own.
+ * Privacy provider.
  *
- * The source report may query personal data; that data stays under the
- * Configurable Reports plugin and the tables it reads.
+ * The only personal data is usermodified on chart definitions. Charts are
+ * shared course content, so deleting a user's data anonymises the field
+ * instead of deleting the charts. A chart's context is the course of its
+ * report (the system context for site reports).
+ *
+ * Report results are not stored: they stay under Configurable Reports and
+ * the tables its SQL reads.
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class provider implements \core_privacy\local\metadata\null_provider {
+class provider implements
+    \core_privacy\local\metadata\provider,
+    \core_privacy\local\request\plugin\provider,
+    \core_privacy\local\request\core_userlist_provider {
+
+    /** @var string Charts joined to the context of their report's course. */
+    private const CHARTS_SQL = "FROM {block_cr_extension_chart} ch
+                                JOIN {block_configurable_reports} r ON r.id = ch.reportid
+                                JOIN {context} ctx ON (r.courseid = :siteid AND ctx.contextlevel = :syslevel)
+                                                   OR (r.courseid <> :siteid2 AND ctx.contextlevel = :courselevel
+                                                       AND ctx.instanceid = r.courseid)";
 
     /**
-     * Get the language string identifier explaining why no data is stored.
+     * Parameters for CHARTS_SQL.
      *
-     * @return string
+     * @return array
      */
-    public static function get_reason(): string {
-        return 'privacy:metadata';
+    private static function charts_params(): array {
+        return ['siteid' => SITEID, 'siteid2' => SITEID, 'syslevel' => CONTEXT_SYSTEM, 'courselevel' => CONTEXT_COURSE];
+    }
+
+    /**
+     * Describe the stored data.
+     *
+     * @param collection $collection
+     * @return collection
+     */
+    public static function get_metadata(collection $collection): collection {
+        $collection->add_database_table('block_cr_extension_chart', [
+            'usermodified' => 'privacy:metadata:chart:usermodified',
+            'name' => 'privacy:metadata:chart:name',
+            'timemodified' => 'privacy:metadata:chart:timemodified',
+        ], 'privacy:metadata:chart');
+        return $collection;
+    }
+
+    /**
+     * Contexts where the user last changed a chart.
+     *
+     * @param int $userid
+     * @return contextlist
+     */
+    public static function get_contexts_for_userid(int $userid): contextlist {
+        $contextlist = new contextlist();
+        $contextlist->add_from_sql("SELECT DISTINCT ctx.id " . self::CHARTS_SQL . " WHERE ch.usermodified = :userid",
+            self::charts_params() + ['userid' => $userid]);
+        return $contextlist;
+    }
+
+    /**
+     * Users who last changed a chart in a context.
+     *
+     * @param userlist $userlist
+     * @return void
+     */
+    public static function get_users_in_context(userlist $userlist): void {
+        $userlist->add_from_sql('usermodified',
+            "SELECT ch.usermodified " . self::CHARTS_SQL . " WHERE ctx.id = :contextid",
+            self::charts_params() + ['contextid' => $userlist->get_context()->id]);
+    }
+
+    /**
+     * Ids of the charts in a context last changed by the given users.
+     *
+     * @param \context $context
+     * @param int[] $userids
+     * @return int[]
+     */
+    private static function chart_ids(\context $context, array $userids): array {
+        global $DB;
+        if (!$userids) {
+            return [];
+        }
+        [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+        return $DB->get_fieldset_sql("SELECT ch.id " . self::CHARTS_SQL .
+            " WHERE ctx.id = :contextid AND ch.usermodified $insql",
+            self::charts_params() + ['contextid' => $context->id] + $inparams);
+    }
+
+    /**
+     * Export the charts the user last changed.
+     *
+     * @param approved_contextlist $contextlist
+     * @return void
+     */
+    public static function export_user_data(approved_contextlist $contextlist): void {
+        global $DB;
+        $userid = (int) $contextlist->get_user()->id;
+        foreach ($contextlist->get_contexts() as $context) {
+            $ids = self::chart_ids($context, [$userid]);
+            if (!$ids) {
+                continue;
+            }
+            $charts = [];
+            foreach ($DB->get_records_list('block_cr_extension_chart', 'id', $ids) as $chart) {
+                $charts[] = [
+                    'name' => $chart->name,
+                    'charttype' => $chart->charttype,
+                    'timemodified' => transform::datetime($chart->timemodified),
+                ];
+            }
+            writer::with_context($context)->export_data(
+                [get_string('pluginname', 'block_cr_extension')], (object) ['charts' => $charts]);
+        }
+    }
+
+    /**
+     * Anonymise all charts in a context.
+     *
+     * @param \context $context
+     * @return void
+     */
+    public static function delete_data_for_all_users_in_context(\context $context): void {
+        $userlist = new userlist($context, 'block_cr_extension');
+        self::get_users_in_context($userlist);
+        self::anonymise(self::chart_ids($context, $userlist->get_userids()));
+    }
+
+    /**
+     * Anonymise the charts the user last changed.
+     *
+     * @param approved_contextlist $contextlist
+     * @return void
+     */
+    public static function delete_data_for_user(approved_contextlist $contextlist): void {
+        $userid = (int) $contextlist->get_user()->id;
+        foreach ($contextlist->get_contexts() as $context) {
+            self::anonymise(self::chart_ids($context, [$userid]));
+        }
+    }
+
+    /**
+     * Anonymise the charts the given users last changed in one context.
+     *
+     * @param approved_userlist $userlist
+     * @return void
+     */
+    public static function delete_data_for_users(approved_userlist $userlist): void {
+        self::anonymise(self::chart_ids($userlist->get_context(), $userlist->get_userids()));
+    }
+
+    /**
+     * Set usermodified to 0 on charts.
+     *
+     * @param int[] $ids
+     * @return void
+     */
+    private static function anonymise(array $ids): void {
+        global $DB;
+        if (!$ids) {
+            return;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($ids);
+        $DB->set_field_select('block_cr_extension_chart', 'usermodified', 0, "id $insql", $params);
     }
 }

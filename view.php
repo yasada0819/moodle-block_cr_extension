@@ -1,0 +1,125 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * View a report: its charts, its rows and a download.
+ *
+ * This page takes the place of viewreport.php for CRE users; viewreport.php
+ * keeps working as Configurable Reports' own view.
+ *
+ * @package    block_cr_extension
+ * @copyright  2026 yasada0819
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+use block_cr_extension\local\access;
+use block_cr_extension\local\chart_definition;
+use block_cr_extension\local\data_provider;
+
+require(__DIR__ . '/../../config.php');
+
+$id = required_param('id', PARAM_INT);
+$courseid = optional_param('courseid', 0, PARAM_INT);
+$download = optional_param('download', '', PARAM_ALPHA);
+$page = optional_param('page', 0, PARAM_INT);
+$perpage = 50;
+
+$report = $DB->get_record('block_configurable_reports', ['id' => $id, 'type' => 'sql'], '*', MUST_EXIST);
+// Same rule as viewreport.php: a global report is viewed from the given course.
+if (!$courseid || empty($report->global)) {
+    $courseid = (int) $report->courseid;
+}
+$course = get_course($courseid);
+if ((int) $course->id === SITEID) {
+    require_login();
+} else {
+    require_login($course);
+}
+$context = access::course_context((int) $course->id);
+
+// Permission check, SQL preparation and execution all happen here.
+$data = data_provider::get_dataset($id, (int) $course->id, (int) $USER->id);
+$reportname = format_string($report->name, true, ['context' => $context]);
+
+if ($download !== '') {
+    // Raw values, as Configurable Reports exports them.
+    \core\dataformat::download_data(clean_filename($reportname), $download, $data->columns, $data->rows);
+    die;
+}
+
+$url = new moodle_url('/blocks/cr_extension/view.php', ['id' => $id, 'courseid' => $course->id]);
+$PAGE->set_url($url);
+$PAGE->set_context($context);
+$PAGE->set_pagelayout('incourse');
+$PAGE->set_title($reportname);
+$PAGE->set_heading(format_string($course->fullname));
+
+$canmanage = access::can_manage_report($report, (int) $USER->id);
+
+echo $OUTPUT->header();
+echo $OUTPUT->heading($reportname);
+if (trim($report->summary ?? '') !== '') {
+    echo $OUTPUT->box(format_text($report->summary, $report->summaryformat ?? FORMAT_HTML, ['context' => $context]));
+}
+
+// Charts. Inserted as built, never through format_text(), which strips canvas.
+$charts = chart_definition::get_for_report($id);
+if ($charts && !$data->is_empty()) {
+    foreach ($charts as $chart) {
+        try {
+            echo chart_definition::render($chart, $data);
+        } catch (moodle_exception $e) {
+            if ($canmanage) {
+                echo $OUTPUT->notification(format_string($chart->name) . ': ' . $e->getMessage(), 'warning', false);
+            }
+        }
+    }
+    $PAGE->requires->js_call_amd('block_cr_extension/chartrenderer', 'initAll');
+}
+
+// Rows.
+if ($data->is_empty()) {
+    echo $OUTPUT->notification(get_string('nodata', 'block_cr_extension'), 'info', false);
+} else {
+    // Cells go through format_text() like in Configurable Reports, so links built in SQL still work.
+    $table = new html_table();
+    $table->head = array_map('s', $data->columns);
+    $table->attributes['class'] = 'generaltable mt-3';
+    foreach (array_slice($data->rows, $page * $perpage, $perpage) as $row) {
+        $cells = [];
+        foreach ($data->columns as $column) {
+            $cells[] = format_text((string) ($row[$column] ?? ''), FORMAT_HTML, ['para' => false, 'context' => $context]);
+        }
+        $table->data[] = $cells;
+    }
+    echo html_writer::table($table);
+    echo $OUTPUT->paging_bar(count($data->rows), $page, $perpage, $url);
+    if ($data->truncated) {
+        echo $OUTPUT->notification(get_string('truncated', 'block_cr_extension', data_provider::MAX_ROWS), 'warning', false);
+    }
+    echo $OUTPUT->download_dataformat_selector(get_string('downloadas', 'table'), $url->out_omit_querystring(),
+        'download', ['id' => $id, 'courseid' => $course->id]);
+}
+
+$links = [html_writer::link(new moodle_url('/blocks/configurable_reports/viewreport.php',
+    ['id' => $id, 'courseid' => $course->id]), get_string('viewincr', 'block_cr_extension'))];
+if ($canmanage) {
+    $links[] = html_writer::link(new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => $course->id]),
+        get_string('managecharts', 'block_cr_extension'));
+}
+echo html_writer::tag('p', implode(' | ', $links), ['class' => 'mt-3']);
+
+echo $OUTPUT->footer();

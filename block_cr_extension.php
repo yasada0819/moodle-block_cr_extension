@@ -14,23 +14,21 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-use block_cr_extension\local\chart\radar;
+use block_cr_extension\local\access;
+use block_cr_extension\local\chart_definition;
 use block_cr_extension\local\data_provider;
 
 /**
- * Chart block for Configurable Reports SQL reports.
+ * Block listing the reports of this course that have charts.
  *
- * Reads a report through data_provider and draws it with Chart.js, without
- * any change to block_configurable_reports.
+ * Works like the Configurable Reports block: no settings, a list of links to
+ * the view page, and a link to the management page for report managers.
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class block_cr_extension extends block_base {
-
-    /** @var int Number of series rows offered in the settings form. */
-    public const MAX_SERIES = 5;
 
     /**
      * Initialise the block.
@@ -39,17 +37,6 @@ class block_cr_extension extends block_base {
      */
     public function init() {
         $this->title = get_string('pluginname', 'block_cr_extension');
-    }
-
-    /**
-     * Use the configured title.
-     *
-     * @return void
-     */
-    public function specialization() {
-        if (!empty($this->config->title)) {
-            $this->title = format_string($this->config->title, true, ['context' => $this->context]);
-        }
     }
 
     /**
@@ -62,12 +49,12 @@ class block_cr_extension extends block_base {
     }
 
     /**
-     * Several charts can sit on one page.
+     * One list per page is enough.
      *
      * @return bool
      */
     public function instance_allow_multiple() {
-        return true;
+        return false;
     }
 
     /**
@@ -77,35 +64,6 @@ class block_cr_extension extends block_base {
      */
     public function has_config() {
         return false;
-    }
-
-    /**
-     * Series configured in this instance.
-     *
-     * @return array List of ['column', 'agg', 'label'].
-     */
-    protected function get_series(): array {
-        $series = [];
-        for ($i = 1; $i <= self::MAX_SERIES; $i++) {
-            $series[] = [
-                'column' => (string) ($this->config->{"series{$i}_column"} ?? ''),
-                'agg' => (string) ($this->config->{"series{$i}_agg"} ?? 'none'),
-                'label' => (string) ($this->config->{"series{$i}_label"} ?? ''),
-            ];
-        }
-        return $series;
-    }
-
-    /**
-     * Message shown only to people who can edit the block; others see nothing.
-     *
-     * @param string $message
-     * @return stdClass
-     */
-    protected function editor_message(string $message): stdClass {
-        global $OUTPUT;
-        $this->content->text = $this->page->user_is_editing() ? $OUTPUT->notification($message, 'info', false) : '';
-        return $this->content;
     }
 
     /**
@@ -123,45 +81,29 @@ class block_cr_extension extends block_base {
         $this->content->text = '';
         $this->content->footer = '';
 
-        if (empty($this->config->reportid)) {
-            return $this->editor_message(get_string('notconfigured', 'block_cr_extension'));
-        }
+        $courseid = (int) $this->page->course->id;
 
-        try {
-            $data = data_provider::get_dataset((int) $this->config->reportid, (int) $this->page->course->id, (int) $USER->id);
-            if ($data->is_empty()) {
-                $this->content->text = html_writer::div(get_string('nodata', 'block_cr_extension'), 'text-muted');
-                return $this->content;
+        // Reports this user may view here, keeping only those with charts.
+        $reports = data_provider::get_available_reports($courseid, (int) $USER->id);
+        $counts = chart_definition::count_by_report(array_keys($reports));
+        $items = [];
+        foreach ($reports as $reportid => $name) {
+            if (!empty($counts[$reportid])) {
+                $url = new moodle_url('/blocks/cr_extension/view.php', ['id' => $reportid, 'courseid' => $courseid]);
+                $items[] = html_writer::link($url, $name);
             }
-            $chart = radar::build($data, (string) ($this->config->labelcol ?? ''), $this->get_series(), [
-                'natozero' => !empty($this->config->natozero),
-                'scalemin' => $this->config->scalemin ?? '',
-                'scalemax' => $this->config->scalemax ?? '',
-                'showlegend' => !isset($this->config->showlegend) || !empty($this->config->showlegend),
-            ]);
-        } catch (moodle_exception $e) {
-            if ($e->errorcode === 'reportnotavailable' && !$this->page->user_is_editing()) {
-                // The viewer may not see this report: show nothing, and the empty block is hidden.
-                return $this->content;
+        }
+        if ($items) {
+            $this->content->text = html_writer::alist($items, ['class' => 'list-unstyled mb-0']);
+        }
+
+        if (access::can_manage_any(access::course_context($courseid))) {
+            $url = new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => $courseid]);
+            $this->content->footer = html_writer::link($url, get_string('managecharts', 'block_cr_extension'));
+            if (!$items) {
+                $this->content->text = html_writer::span(get_string('nochartsyet', 'block_cr_extension'), 'text-muted');
             }
-            return $this->editor_message($e->getMessage());
         }
-
-        $height = max(200, min(1200, (int) ($this->config->height ?? 400)));
-        $canvas = html_writer::tag('canvas', '', [
-            'class' => 'cr-chartjs-pending',
-            'role' => 'img',
-            'aria-label' => $this->title,
-            'data-chartjs-config' => json_encode($chart, JSON_UNESCAPED_UNICODE),
-        ]);
-        $this->content->text = html_writer::div($canvas, 'block-cr-extension-chart',
-            ['style' => "position:relative; width:100%; height:{$height}px;"]);
-
-        if ($data->truncated) {
-            $this->content->footer = get_string('truncated', 'block_cr_extension', data_provider::MAX_ROWS);
-        }
-
-        $this->page->requires->js_call_amd('block_cr_extension/chartrenderer', 'initAll');
         return $this->content;
     }
 }

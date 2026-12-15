@@ -140,11 +140,12 @@ class data_provider {
      * @param int $reportid
      * @param int $courseid Course of the page showing the result.
      * @param int $userid
+     * @param int $limit Maximum rows to read (capped at MAX_ROWS).
      * @return dataset
      * @throws moodle_exception reportnotavailable when the report is missing, out of scope,
      *         not an SQL report or not viewable by the user; querynotallowed for non-SELECT SQL.
      */
-    public static function get_dataset(int $reportid, int $courseid, int $userid): dataset {
+    public static function get_dataset(int $reportid, int $courseid, int $userid, int $limit = self::MAX_ROWS): dataset {
         global $DB;
         self::require_cr();
 
@@ -179,7 +180,29 @@ class data_provider {
         }
 
         $rs = $reportclass->execute_query($sql, $params);
-        return self::read_rows($rs);
+        return self::read_rows($rs, min($limit, self::MAX_ROWS));
+    }
+
+    /**
+     * Column names of a report, for the chart settings form.
+     *
+     * Reads one row; when the query returns no rows, the names are taken from the
+     * SELECT clause instead, so the column pull-downs are never empty just because
+     * the data happens to be empty (the bug the Extension plot forms had).
+     *
+     * @param int $reportid
+     * @param int $courseid
+     * @param int $userid
+     * @return string[]
+     */
+    public static function get_columns(int $reportid, int $courseid, int $userid): array {
+        global $DB;
+        $data = self::get_dataset($reportid, $courseid, $userid, 1);
+        if ($data->columns) {
+            return $data->columns;
+        }
+        $components = cr_unserialize($DB->get_field('block_configurable_reports', 'components', ['id' => $reportid]));
+        return sql_columns::parse($components['customsql']['config']->querysql ?? '');
     }
 
     /**
@@ -206,9 +229,10 @@ class data_provider {
      * Read a recordset into a dataset, keeping raw values.
      *
      * @param mixed $rs Recordset, array of records, or false.
+     * @param int $limit
      * @return dataset
      */
-    protected static function read_rows($rs): dataset {
+    protected static function read_rows($rs, int $limit = self::MAX_ROWS): dataset {
         $columns = [];
         $rows = [];
         $truncated = false;
@@ -217,7 +241,7 @@ class data_provider {
             return new dataset([], [], false);
         }
         foreach ($rs as $record) {
-            if (count($rows) >= self::MAX_ROWS) {
+            if (count($rows) >= $limit) {
                 $truncated = true;
                 break;
             }
