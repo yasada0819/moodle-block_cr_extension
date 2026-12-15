@@ -4,6 +4,17 @@ Charts for [Configurable Reports](https://github.com/jleyva/moodle-block_configu
 
 Status: alpha. Radar chart only.
 
+## Pages
+
+| Page | What it does |
+|---|---|
+| Block | Lists the reports of this course that have charts and that you may view. Managers also get a link to the management page. No settings. |
+| `manage.php?courseid=` | Reports you may manage (as in Configurable Reports) and their charts: add, edit, delete. |
+| `edit.php?reportid=` | Choose a chart type, then set it up with the report's columns as pull-downs. |
+| `view.php?id=` | Charts, rows (paged) and download (Moodle dataformats). Takes the place of viewreport.php; viewreport.php keeps working. |
+
+Chart definitions are stored per report in `block_cr_extension_chart`, so the block, the view page and later the dashboard share them.
+
 ## How it works
 
 ```
@@ -16,7 +27,9 @@ block settings ──▶ data_provider ──▶ chart builder ──▶ Chart.j
 
 - `classes/local/data_provider.php` — the single entry point for reading report results. Charts, downloads, the dashboard and AI consultation are meant to share it, so the permission check lives in one place.
 - `classes/local/aggregator.php` — `aggregate()` / `percentile()` shared by every chart type (previously copied into each plot plugin of `block_configurablereports_extension`).
-- `classes/local/chart/radar.php` — builds the Chart.js config from column aliases.
+- `classes/local/chart/radar.php` — builds the Chart.js config from column names, and defines its own form fields.
+- `classes/local/sql_columns.php` — column names from the SELECT clause, used when a report returns no rows so the pull-downs are never empty.
+- `classes/local/access.php` — chart management follows Configurable Reports' `managereports` / `manageownreports`; no capability of its own.
 
 ## Relationship to the other plugins
 
@@ -36,7 +49,6 @@ block settings ──▶ data_provider ──▶ chart builder ──▶ Chart.j
 
 - `%%FILTER_*%%` placeholders get no value: the block has no filter UI yet.
 - `%%COURSEID%%` is the course of the page showing the block (the site on the Dashboard).
-- No data table or download yet.
 
 ## License
 
