@@ -1,0 +1,239 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace block_cr_extension\local;
+
+use context;
+use context_course;
+use context_system;
+use moodle_exception;
+
+/**
+ * Single entry point for reading Configurable Reports SQL results.
+ *
+ * Every consumer (charts, downloads, the dashboard, AI consultation) goes
+ * through this class, so the permission check lives in one place:
+ *
+ *   1. resolve the report and the context it is viewed in (same rules as viewreport.php)
+ *   2. ask Configurable Reports whether the user may view it
+ *   3. let Configurable Reports prepare the SQL (placeholders, filters)
+ *   4. run it and return raw rows, not the HTML-formatted report table
+ *
+ * No Configurable Reports file is modified; only its public methods are called.
+ * Works with both the 5.2 API (prepare_sql() returns a string) and the 5.3.3 API
+ * (prepare_sql() returns [$sql, $params]).
+ *
+ * @package    block_cr_extension
+ * @copyright  2026 yasada0819
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class data_provider {
+
+    /** @var int Hard cap on rows read into memory, whatever the report limit says. */
+    public const MAX_ROWS = 5000;
+
+    /**
+     * Load the Configurable Reports classes this provider calls.
+     *
+     * @return void
+     */
+    protected static function require_cr(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/blocks/configurable_reports/locallib.php');
+        require_once($CFG->dirroot . '/blocks/configurable_reports/report.class.php');
+        require_once($CFG->dirroot . '/blocks/configurable_reports/reports/sql/report.class.php');
+    }
+
+    /**
+     * The context a report is viewed in from a given course, following viewreport.php.
+     *
+     * A global report takes the course it is viewed from; any other report is
+     * only viewable from its own course (or anywhere, if it belongs to the site).
+     *
+     * @param \stdClass $report Row of block_configurable_reports.
+     * @param int $courseid Course of the page showing the block.
+     * @return array|null [\stdClass $report with courseid resolved, context] or null if out of scope.
+     */
+    protected static function resolve_scope(\stdClass $report, int $courseid): ?array {
+        if (!empty($report->global)) {
+            $report->courseid = $courseid;
+        } else if ((int) $report->courseid !== $courseid && (int) $report->courseid !== SITEID) {
+            return null;
+        }
+
+        if ((int) $report->courseid === SITEID) {
+            return [$report, context_system::instance()];
+        }
+        $context = context_course::instance($report->courseid, IGNORE_MISSING);
+        return $context ? [$report, $context] : null;
+    }
+
+    /**
+     * Whether the user may view the report, as Configurable Reports decides it.
+     *
+     * Fails closed: a permission plugin that cannot be loaded (for example
+     * coursecustomfield on a site without the Extension) denies access.
+     *
+     * @param \report_sql $reportclass
+     * @param int $userid
+     * @param context $context
+     * @return bool
+     */
+    protected static function can_view(\report_sql $reportclass, int $userid, context $context): bool {
+        try {
+            return (bool) $reportclass->check_permissions($userid, $context);
+        } catch (moodle_exception $e) {
+            debugging('block_cr_extension: permission check failed for report ' .
+                $reportclass->config->id . ': ' . $e->getMessage(), DEBUG_DEVELOPER);
+            return false;
+        }
+    }
+
+    /**
+     * SQL reports the user may view from this course, for the block settings form.
+     *
+     * @param int $courseid
+     * @param int $userid
+     * @return array reportid => name
+     */
+    public static function get_available_reports(int $courseid, int $userid): array {
+        global $DB;
+        self::require_cr();
+
+        $records = $DB->get_records_select(
+            'block_configurable_reports',
+            "type = :type AND (courseid = :courseid OR global = 1 OR courseid = :siteid)",
+            ['type' => 'sql', 'courseid' => $courseid, 'siteid' => SITEID],
+            'name ASC'
+        );
+
+        $result = [];
+        foreach ($records as $record) {
+            $scope = self::resolve_scope(clone($record), $courseid);
+            if (!$scope) {
+                continue;
+            }
+            [$report, $context] = $scope;
+            if (self::can_view(new \report_sql($report), $userid, $context)) {
+                $result[$record->id] = format_string($record->name, true, ['context' => $context]);
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Run a report for a user and return its raw rows.
+     *
+     * @param int $reportid
+     * @param int $courseid Course of the page showing the result.
+     * @param int $userid
+     * @return dataset
+     * @throws moodle_exception reportnotavailable when the report is missing, out of scope,
+     *         not an SQL report or not viewable by the user; querynotallowed for non-SELECT SQL.
+     */
+    public static function get_dataset(int $reportid, int $courseid, int $userid): dataset {
+        global $DB;
+        self::require_cr();
+
+        $record = $DB->get_record('block_configurable_reports', ['id' => $reportid]);
+        if (!$record || $record->type !== 'sql') {
+            throw new moodle_exception('reportnotavailable', 'block_cr_extension');
+        }
+        $scope = self::resolve_scope($record, $courseid);
+        if (!$scope) {
+            throw new moodle_exception('reportnotavailable', 'block_cr_extension');
+        }
+        [$report, $context] = $scope;
+
+        $reportclass = new \report_sql($report);
+        if (!self::can_view($reportclass, $userid, $context)) {
+            throw new moodle_exception('reportnotavailable', 'block_cr_extension');
+        }
+
+        $components = cr_unserialize($report->components);
+        $querysql = $components['customsql']['config']->querysql ?? '';
+        if (trim($querysql) === '') {
+            return new dataset([], [], false);
+        }
+
+        $prepared = $reportclass->prepare_sql($querysql);
+        [$sql, $params] = is_array($prepared) ? $prepared : [$prepared, []];
+
+        // Charts only ever read. Configurable Reports can run INSERT/CREATE when SQL execution
+        // is enabled site-wide; this block must never trigger that path.
+        if (!self::is_read_only($sql)) {
+            throw new moodle_exception('querynotallowed', 'block_cr_extension');
+        }
+
+        $rs = $reportclass->execute_query($sql, $params);
+        return self::read_rows($rs);
+    }
+
+    /**
+     * Whether the SQL is a single read-only statement starting with SELECT or WITH.
+     *
+     * @param string $sql
+     * @return bool
+     */
+    public static function is_read_only(string $sql): bool {
+        // Drop comments before looking at the first keyword.
+        $clean = preg_replace(['~/\*.*?\*/~s', '~--[^\n]*~'], ' ', $sql);
+        $clean = trim($clean);
+        if (!preg_match('~^(SELECT|WITH)\b~i', $clean)) {
+            return false;
+        }
+        if (preg_match('~\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|GRANT|REVOKE)\b~i', $clean)) {
+            return false;
+        }
+        // A semicolon is only allowed as the final character.
+        return strpos(rtrim($clean, "; \t\n\r"), ';') === false;
+    }
+
+    /**
+     * Read a recordset into a dataset, keeping raw values.
+     *
+     * @param mixed $rs Recordset, array of records, or false.
+     * @return dataset
+     */
+    protected static function read_rows($rs): dataset {
+        $columns = [];
+        $rows = [];
+        $truncated = false;
+
+        if (!$rs) {
+            return new dataset([], [], false);
+        }
+        foreach ($rs as $record) {
+            if (count($rows) >= self::MAX_ROWS) {
+                $truncated = true;
+                break;
+            }
+            $record = (array) $record;
+            if (!$columns) {
+                $columns = array_keys($record);
+            }
+            $row = [];
+            foreach ($record as $key => $value) {
+                $row[$key] = is_string($value) ? str_replace('[[QUESTIONMARK]]', '?', $value) : $value;
+            }
+            $rows[] = $row;
+        }
+        if ($rs instanceof \moodle_recordset) {
+            $rs->close();
+        }
+        return new dataset($columns, $rows, $truncated);
+    }
+}
