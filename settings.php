@@ -15,9 +15,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Site administration: a link to the site-level charts and dashboards (Site administration > Reports).
- *
- * There are no settings of the block itself yet, so the empty settings page is dropped.
+ * Site administration: the block's settings (Plugins > Blocks), and a link to the site-level
+ * charts and dashboards (Reports).
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
@@ -32,4 +31,10 @@ $ADMIN->add('reports', new admin_externalpage(
     new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => SITEID]),
     'block/configurable_reports:managereports'
 ));
-$settings = null;
+
+if ($ADMIN->fulltree) {
+    // Once every legacy chart is migrated, the migration page can be switched off.
+    $settings->add(new admin_setting_configcheckbox('block_cr_extension/showmigrate',
+        get_string('showmigrate', 'block_cr_extension'),
+        get_string('showmigrate_desc', 'block_cr_extension'), 1));
+}

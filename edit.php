@@ -149,7 +149,12 @@ if ($form->is_cancelled()) {
     redirect($manageurl);
 }
 if ($data = $form->get_data()) {
-    chart_definition::save($reportid, $charttype, $data->name, $typeclass::form_to_config($data), $id, !empty($data->visible));
+    $newconfig = $typeclass::form_to_config($data);
+    // Keep the mark of a migrated legacy plot, so it is not offered for migration again.
+    if (isset($config[\block_cr_extension\local\legacy_migrator::SOURCE_KEY])) {
+        $newconfig[\block_cr_extension\local\legacy_migrator::SOURCE_KEY] = $config[\block_cr_extension\local\legacy_migrator::SOURCE_KEY];
+    }
+    chart_definition::save($reportid, $charttype, $data->name, $newconfig, $id, !empty($data->visible));
     redirect($manageurl, get_string('chartsaved', 'block_cr_extension'), null, \core\output\notification::NOTIFY_SUCCESS);
 }
 
