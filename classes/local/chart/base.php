@@ -26,8 +26,8 @@ use stdClass;
  *
  * A chart type only has to say which fields it needs (data and options) and
  * how to turn rows into a Chart.js configuration. The form wiring, the
- * common display fields (legend, height) and the round trip between form
- * data and the stored JSON settings live here.
+ * common display fields (legend, height), the tile fields (see tiler) and the
+ * round trip between form data and the stored JSON settings live here.
  *
  * Stored settings use the form field names as keys, so a scalar setting
  * goes back into the form as it is.
@@ -136,6 +136,65 @@ abstract class base {
         $mform->addElement('text', 'height', get_string('height', 'block_cr_extension'));
         $mform->setType('height', PARAM_INT);
         $mform->setDefault('height', 400);
+
+        self::define_tile_fields($mform, $columns);
+    }
+
+    /**
+     * Tile fields, the same for every chart type.
+     *
+     * @param MoodleQuickForm $mform
+     * @param array $columns
+     * @return void
+     */
+    protected static function define_tile_fields(MoodleQuickForm $mform, array $columns): void {
+        $mform->addElement('header', 'tileheader', get_string('tiles', 'block_cr_extension'));
+        $optional = ['' => get_string('nocolumn', 'block_cr_extension')] + array_diff_key($columns, ['' => true]);
+        $mform->addElement('select', 'tilecol', get_string('tilecol', 'block_cr_extension'), $optional);
+        $mform->addHelpButton('tilecol', 'tilecol', 'block_cr_extension');
+        $mform->addElement('select', 'tilecolumns', get_string('tilecolumns', 'block_cr_extension'), [
+            'auto' => get_string('tilecolumns_auto', 'block_cr_extension'),
+            '2' => 2, '3' => 3, '4' => 4,
+        ]);
+        $mform->addElement('text', 'tileheight', get_string('tileheight', 'block_cr_extension'));
+        $mform->setType('tileheight', PARAM_INT);
+        $mform->setDefault('tileheight', 280);
+        $mform->addElement('advcheckbox', 'tilesamescale', get_string('tilesamescale', 'block_cr_extension'),
+            get_string('tilesamescale_desc', 'block_cr_extension'));
+        $mform->setDefault('tilesamescale', 1);
+        foreach (['tilecolumns', 'tileheight', 'tilesamescale'] as $field) {
+            $mform->hideIf($field, 'tilecol', 'eq', '');
+        }
+    }
+
+    /**
+     * Stored tile settings.
+     *
+     * @param stdClass $data
+     * @return array
+     */
+    protected static function tiles_from_form(stdClass $data): array {
+        $columns = (string) ($data->tilecolumns ?? 'auto');
+        return [
+            'tilecol' => (string) ($data->tilecol ?? ''),
+            'tilecolumns' => in_array($columns, ['2', '3', '4'], true) ? $columns : 'auto',
+            'tileheight' => max(120, min(800, (int) ($data->tileheight ?? 280))),
+            'tilesamescale' => !empty($data->tilesamescale),
+        ];
+    }
+
+    /**
+     * Every column the settings refer to, the tile column included.
+     *
+     * @param array $config
+     * @return string[]
+     */
+    final public static function all_referenced_columns(array $config): array {
+        $cols = static::referenced_columns($config);
+        if (($config['tilecol'] ?? '') !== '') {
+            $cols[] = (string) $config['tilecol'];
+        }
+        return array_values(array_unique($cols));
     }
 
     /**
@@ -155,7 +214,7 @@ abstract class base {
      * @return array
      */
     final public static function form_to_config(stdClass $data): array {
-        return static::data_from_form($data) + static::options_from_form($data) + [
+        return static::data_from_form($data) + static::options_from_form($data) + self::tiles_from_form($data) + [
             'showlegend' => !empty($data->showlegend),
             'height' => (int) ($data->height ?? 400),
         ];
@@ -178,6 +237,7 @@ abstract class base {
         }
         $form['showlegend'] = !isset($config['showlegend']) || !empty($config['showlegend']) ? 1 : 0;
         $form['height'] = $config['height'] ?? 400;
+        $form['tilesamescale'] = !isset($config['tilesamescale']) || !empty($config['tilesamescale']) ? 1 : 0;
         return $form;
     }
 

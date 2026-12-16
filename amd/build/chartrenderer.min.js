@@ -18,8 +18,9 @@
  *
  * Initialises every canvas.cr-chartjs-pending on the page from its
  * data-chartjs-config attribute, and saves a chart as an image when a
- * .cr-chart-download button next to it is clicked. Images are made in the
- * browser from the drawn canvas; nothing is sent to the server.
+ * .cr-chart-download button next to it is clicked. A tiled chart is saved as
+ * one image of the whole grid. Images are made in the browser from the drawn
+ * canvases; nothing is sent to the server.
  *
  * No grunt build: amd/build/chartrenderer.min.js is a copy of this file.
  *
@@ -54,13 +55,73 @@ define(['core/chartjs'], function(Chart) {
     };
 
     /**
-     * Save the chart next to a clicked download button.
+     * One canvas with the whole tile grid as laid out on the page: the chart title,
+     * each tile's frame and title, and each tile's chart. White background.
+     *
+     * @param {HTMLElement} wrap The .block-cr-extension-chartwrap element.
+     * @param {HTMLElement} grid The .cr-tile-grid element inside it.
+     * @returns {HTMLCanvasElement}
+     */
+    var composeTiles = function(wrap, grid) {
+        var gridRect = grid.getBoundingClientRect();
+        var first = grid.querySelector('canvas');
+        // Keep the charts' own resolution (devicePixelRatio).
+        var scale = first ? first.width / first.getBoundingClientRect().width : (window.devicePixelRatio || 1);
+        var titleEl = wrap.querySelector('.cr-chart-title');
+        var headerHeight = titleEl ? 36 : 0;
+        var pad = 8;
+
+        var out = document.createElement('canvas');
+        out.width = Math.round((gridRect.width + pad * 2) * scale);
+        out.height = Math.round((gridRect.height + headerHeight + pad * 2) * scale);
+        var ctx = out.getContext('2d');
+        ctx.scale(scale, scale);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, gridRect.width + pad * 2, gridRect.height + headerHeight + pad * 2);
+        ctx.textBaseline = 'top';
+
+        if (titleEl) {
+            ctx.fillStyle = '#1d2125';
+            ctx.font = window.getComputedStyle(titleEl).font;
+            ctx.fillText(titleEl.textContent.trim(), pad, pad + 4);
+        }
+
+        var offsetX = pad - gridRect.left;
+        var offsetY = pad + headerHeight - gridRect.top;
+        grid.querySelectorAll('.cr-tile').forEach(function(tile) {
+            var r = tile.getBoundingClientRect();
+            ctx.strokeStyle = '#dee2e6';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(r.left + offsetX + 0.5, r.top + offsetY + 0.5, r.width - 1, r.height - 1);
+
+            var label = tile.querySelector('.cr-tile-title');
+            if (label) {
+                var lr = label.getBoundingClientRect();
+                ctx.fillStyle = '#1d2125';
+                ctx.font = window.getComputedStyle(label).font;
+                ctx.fillText(label.textContent.trim(), lr.left + offsetX, lr.top + offsetY);
+            }
+            var canvas = tile.querySelector('canvas');
+            if (canvas) {
+                var cr = canvas.getBoundingClientRect();
+                ctx.drawImage(canvas, cr.left + offsetX, cr.top + offsetY, cr.width, cr.height);
+            }
+        });
+        return out;
+    };
+
+    /**
+     * Save the chart (or the whole tile grid) next to a clicked download button.
      *
      * @param {HTMLElement} button
      */
     var download = function(button) {
         var wrap = button.closest('.block-cr-extension-chartwrap');
-        var canvas = wrap ? wrap.querySelector('canvas') : null;
+        if (!wrap) {
+            return;
+        }
+        var grid = wrap.querySelector('.cr-tile-grid');
+        var canvas = grid ? composeTiles(wrap, grid) : wrap.querySelector('canvas');
         if (!canvas) {
             return;
         }

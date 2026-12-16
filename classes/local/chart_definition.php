@@ -43,6 +43,7 @@ class chart_definition {
             'bar' => chart\bar::class,
             'line' => chart\line::class,
             'combo' => chart\combo::class,
+            'pivot' => chart\pivot::class,
             'pie' => chart\pie::class,
             'scatter' => chart\scatter::class,
             'radar' => chart\radar::class,
@@ -143,10 +144,13 @@ class chart_definition {
     }
 
     /**
-     * Render one stored chart as a canvas for chartrenderer.js, with image download buttons.
+     * Render one stored chart, with image download buttons.
      *
-     * The caller must load block_cr_extension/chartrenderer once per page. The
-     * canvas must not pass through format_text(), which strips it.
+     * Without a tile column this is one canvas. With one, the rows are split by that
+     * column and the chart is built once per tile, laid out in a grid; the download
+     * buttons then save the whole grid as one image. The caller must load
+     * block_cr_extension/chartrenderer once per page. The HTML must not pass through
+     * format_text(), which strips canvas.
      *
      * @param stdClass $chart
      * @param dataset $data
@@ -155,17 +159,19 @@ class chart_definition {
      * @throws \moodle_exception
      */
     public static function render(stdClass $chart, dataset $data, string $reportname = ''): string {
-        $chartjs = self::build($chart, $data);
-        $height = max(200, min(1200, (int) (self::config($chart)['height'] ?? 400)));
+        $config = self::config($chart);
         $name = format_string($chart->name);
-        $canvas = \html_writer::tag('canvas', '', [
-            'class' => 'cr-chartjs-pending',
-            'role' => 'img',
-            'aria-label' => $name,
-            'data-chartjs-config' => json_encode($chartjs, JSON_UNESCAPED_UNICODE),
-        ]);
+        $tilealias = (string) ($config['tilecol'] ?? '');
 
-        // The image is made in the browser from the drawn canvas; nothing is sent to the server.
+        if ($tilealias === '') {
+            $height = max(200, min(1200, (int) ($config['height'] ?? 400)));
+            $body = \html_writer::div(self::canvas(self::build($chart, $data), $name), 'block-cr-extension-chart',
+                ['style' => "position:relative; width:100%; height:{$height}px;"]);
+        } else {
+            $body = self::render_tiles($chart, $config, $data);
+        }
+
+        // Images are made in the browser from the drawn canvases; nothing is sent to the server.
         $filename = clean_filename(trim(($reportname !== '' ? $reportname . ' - ' : '') . $chart->name));
         $buttons = '';
         foreach (['png' => 'saveaspng', 'jpeg' => 'saveasjpeg'] as $format => $string) {
@@ -178,10 +184,76 @@ class chart_definition {
         }
 
         return \html_writer::start_div('block-cr-extension-chartwrap mb-3') .
-            \html_writer::tag('h4', $name, ['class' => 'h5 mt-3']) .
-            \html_writer::div($canvas, 'block-cr-extension-chart', ['style' => "position:relative; width:100%; height:{$height}px;"]) .
+            \html_writer::tag('h4', $name, ['class' => 'h5 mt-3 cr-chart-title']) .
+            $body .
             \html_writer::div($buttons, 'mt-1 text-end') .
             \html_writer::end_div();
+    }
+
+    /**
+     * A canvas carrying its Chart.js config.
+     *
+     * @param array $chartjs
+     * @param string $label Accessible name.
+     * @return string
+     */
+    protected static function canvas(array $chartjs, string $label): string {
+        return \html_writer::tag('canvas', '', [
+            'class' => 'cr-chartjs-pending',
+            'role' => 'img',
+            'aria-label' => $label,
+            'data-chartjs-config' => json_encode($chartjs, JSON_UNESCAPED_UNICODE),
+        ]);
+    }
+
+    /**
+     * The chart once per value of the tile column, in a grid.
+     *
+     * @param stdClass $chart
+     * @param array $config
+     * @param dataset $data
+     * @return string
+     * @throws \moodle_exception
+     */
+    protected static function render_tiles(stdClass $chart, array $config, dataset $data): string {
+        $tilecol = $data->find_column((string) $config['tilecol']);
+        if ($tilecol === null) {
+            throw new \moodle_exception('columnnotfound', 'block_cr_extension', '', s($config['tilecol']));
+        }
+        $tiles = chart\tiler::split($data, $tilecol);
+        $total = count($tiles);
+        $tiles = array_slice($tiles, 0, chart\tiler::MAX_TILES, true);
+
+        $configs = [];
+        foreach ($tiles as $label => $tiledata) {
+            $configs[$label] = self::build($chart, $tiledata);
+        }
+        if (!isset($config['tilesamescale']) || !empty($config['tilesamescale'])) {
+            $configs = chart\tiler::share_scales($configs);
+        }
+
+        $height = max(120, min(800, (int) ($config['tileheight'] ?? 280)));
+        $columns = $config['tilecolumns'] ?? 'auto';
+        $template = in_array($columns, ['2', '3', '4'], true) ?
+            "repeat({$columns}, minmax(0, 1fr))" : 'repeat(auto-fill, minmax(260px, 1fr))';
+
+        $html = '';
+        foreach ($configs as $label => $chartjs) {
+            // PHP turns numeric string keys into integers, so cast back.
+            $label = (string) $label;
+            $title = $label === '' ? get_string('tileempty', 'block_cr_extension') : format_string($label);
+            $html .= \html_writer::div(
+                \html_writer::div($title, 'small fw-bold mb-1 cr-tile-title') .
+                \html_writer::div(self::canvas($chartjs, format_string($chart->name) . ': ' . $title), '',
+                    ['style' => "position:relative; width:100%; height:{$height}px;"]),
+                'border rounded p-2 cr-tile');
+        }
+        $grid = \html_writer::div($html, 'cr-tile-grid', ['style' => "display:grid; gap:10px; grid-template-columns:{$template};"]);
+        if ($total > chart\tiler::MAX_TILES) {
+            $grid .= \html_writer::div(get_string('tilestruncated', 'block_cr_extension',
+                ['shown' => chart\tiler::MAX_TILES, 'total' => $total]), 'small text-muted mt-1');
+        }
+        return $grid;
     }
 
     /**

@@ -118,7 +118,7 @@ foreach ($columns as $column) {
     $options[$column] = $column;
 }
 // Keep columns the chart already uses selectable, even if the SQL no longer returns them.
-foreach ($typeclass::referenced_columns($config) as $column) {
+foreach ($typeclass::all_referenced_columns($config) as $column) {
     if (!isset($options[$column])) {
         $options[$column] = get_string('missingcolumn', 'block_cr_extension', $column);
     }
