@@ -112,18 +112,7 @@ if ($charts && !$data->is_empty()) {
 if ($data->is_empty()) {
     echo $OUTPUT->notification(get_string('nodata', 'block_cr_extension'), 'info', false);
 } else if ($settings->showtable) {
-    // Cells go through format_text() like in Configurable Reports, so links built in SQL still work.
-    $table = new html_table();
-    $table->head = array_map('s', $data->columns);
-    $table->attributes['class'] = 'generaltable mt-3';
-    foreach (array_slice($data->rows, $page * $perpage, $perpage) as $row) {
-        $cells = [];
-        foreach ($data->columns as $column) {
-            $cells[] = format_text((string) ($row[$column] ?? ''), FORMAT_HTML, ['para' => false, 'context' => $context]);
-        }
-        $table->data[] = $cells;
-    }
-    echo html_writer::table($table);
+    echo \block_cr_extension\local\table_view::render($data, $context, $page * $perpage, $perpage);
     echo $OUTPUT->paging_bar(count($data->rows), $page, $perpage, $url);
     if ($data->truncated) {
         echo $OUTPUT->notification(get_string('truncated', 'block_cr_extension', data_provider::MAX_ROWS), 'warning', false);
