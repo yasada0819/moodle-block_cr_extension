@@ -107,18 +107,25 @@ class data_provider {
      *
      * @param int $courseid
      * @param int $userid
+     * @param int[]|null $onlyids Check only these reports (null: every report in scope).
+     *        Lets callers skip the permission check of reports that have nothing to show.
      * @return array reportid => name
      */
-    public static function get_available_reports(int $courseid, int $userid): array {
+    public static function get_available_reports(int $courseid, int $userid, ?array $onlyids = null): array {
         global $DB;
+        if ($onlyids !== null && !$onlyids) {
+            return [];
+        }
         self::require_cr();
 
-        $records = $DB->get_records_select(
-            'block_configurable_reports',
-            "type = :type AND (courseid = :courseid OR global = 1 OR courseid = :siteid)",
-            ['type' => 'sql', 'courseid' => $courseid, 'siteid' => SITEID],
-            'name ASC'
-        );
+        $where = "type = :type AND (courseid = :courseid OR global = 1 OR courseid = :siteid)";
+        $params = ['type' => 'sql', 'courseid' => $courseid, 'siteid' => SITEID];
+        if ($onlyids !== null) {
+            [$insql, $inparams] = $DB->get_in_or_equal(array_map('intval', $onlyids), SQL_PARAMS_NAMED, 'rid');
+            $where .= " AND id $insql";
+            $params += $inparams;
+        }
+        $records = $DB->get_records_select('block_configurable_reports', $where, $params, 'name ASC');
 
         $result = [];
         foreach ($records as $record) {

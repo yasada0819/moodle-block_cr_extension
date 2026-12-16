@@ -87,6 +87,16 @@ class chart_definition {
     }
 
     /**
+     * Ids of the reports that have at least one chart, hidden or not.
+     *
+     * @return int[]
+     */
+    public static function report_ids_with_charts(): array {
+        global $DB;
+        return array_map('intval', $DB->get_fieldset_sql('SELECT DISTINCT reportid FROM {' . self::TABLE . '}'));
+    }
+
+    /**
      * Show or hide a chart.
      *
      * @param int $id

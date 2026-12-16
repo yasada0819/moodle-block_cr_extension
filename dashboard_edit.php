@@ -43,9 +43,8 @@ if ((int) $course->id === SITEID) {
     require_login($course);
 }
 $context = access::course_context((int) $course->id);
-if (!access::can_manage_any($context)) {
-    throw new required_capability_exception($context, 'block/configurable_reports:managereports', 'nopermissions', '');
-}
+// Dashboards belong to the course, so managing them needs managereports ("own reports only" is not enough).
+require_capability('block/configurable_reports:managereports', $context);
 
 $manageurl = new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => $course->id]);
 $PAGE->set_url(new moodle_url('/blocks/cr_extension/dashboard_edit.php', ['courseid' => $course->id, 'id' => $id]));
@@ -88,11 +87,15 @@ if ($delete) {
 $layout = $dash ? dashboard::layout($dash) : ['rows' => [['cols' => 2, 'cells' => [['type' => 'empty'], ['type' => 'empty']]]]];
 
 // Choices: charts and reports the editor may view from this course.
+// Hidden charts only of reports the editor manages, as on view.php.
 $charts = [];
 $reports = [];
-foreach (data_provider::get_available_reports((int) $course->id, (int) $USER->id) as $reportid => $reportname) {
+$available = data_provider::get_available_reports((int) $course->id, (int) $USER->id);
+$manageable = access::manageable_report_ids(array_keys($available), (int) $USER->id);
+foreach ($available as $reportid => $reportname) {
     $reports[] = ['id' => (int) $reportid, 'label' => $reportname];
-    foreach (chart_definition::get_for_report((int) $reportid) as $chart) {
+    $includehidden = in_array((int) $reportid, $manageable, true);
+    foreach (chart_definition::get_for_report((int) $reportid, $includehidden) as $chart) {
         $charts[] = ['id' => (int) $chart->id, 'label' => $reportname . ' — ' . format_string($chart->name) .
             ($chart->visible ? '' : ' ' . get_string('hiddensuffix', 'block_cr_extension'))];
     }

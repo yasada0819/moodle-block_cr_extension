@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+use block_cr_extension\local\access;
 use block_cr_extension\local\chart_definition;
 use block_cr_extension\local\dashboard;
 use block_cr_extension\local\data_provider;
@@ -52,20 +53,24 @@ class block_cr_extension_edit_form extends block_edit_form {
         ]);
         $mform->setDefault('config_displaymode', 'list');
 
-        // Hidden dashboards only for people who manage reports: anyone may configure a block on their own /my.
-        $canmanage = \block_cr_extension\local\access::can_manage_any(\block_cr_extension\local\access::course_context($courseid));
+        // Hidden dashboards only for people who manage dashboards: anyone may configure a block on their own /my.
+        $canmanagedashboards = access::can_manage_dashboards(access::course_context($courseid));
         $dashboards = [0 => get_string('choosedots')];
-        foreach (dashboard::get_for_course($courseid, $canmanage) as $dash) {
+        foreach (dashboard::get_for_course($courseid, $canmanagedashboards) as $dash) {
             $dashboards[$dash->id] = format_string($dash->name);
         }
         $mform->addElement('select', 'config_dashboardid', get_string('dashboard', 'block_cr_extension'), $dashboards);
         $mform->setType('config_dashboardid', PARAM_INT);
         $mform->hideIf('config_dashboardid', 'config_displaymode', 'neq', 'dashboard');
 
-        // Charts of reports the editor may view from this page's course (hidden ones only for managers).
+        // Charts of reports the editor may view from this page's course
+        // (hidden ones only of reports the editor manages, as on view.php).
         $charts = [0 => get_string('choosedots')];
-        foreach (data_provider::get_available_reports($courseid, (int) $USER->id) as $reportid => $reportname) {
-            foreach (chart_definition::get_for_report((int) $reportid, $canmanage) as $chart) {
+        $available = data_provider::get_available_reports($courseid, (int) $USER->id);
+        $manageable = access::manageable_report_ids(array_keys($available), (int) $USER->id);
+        foreach ($available as $reportid => $reportname) {
+            $includehidden = in_array((int) $reportid, $manageable, true);
+            foreach (chart_definition::get_for_report((int) $reportid, $includehidden) as $chart) {
                 $charts[$chart->id] = $reportname . ' — ' . format_string($chart->name) .
                     ($chart->visible ? '' : ' ' . get_string('hiddensuffix', 'block_cr_extension'));
             }

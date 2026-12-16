@@ -235,6 +235,6 @@ class dashboard {
         if (!empty($dashboard->visible)) {
             return true;
         }
-        return access::can_manage_any($context);
+        return access::can_manage_dashboards($context);
     }
 }

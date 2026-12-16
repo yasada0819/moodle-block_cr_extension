@@ -145,7 +145,7 @@ class block_cr_extension extends block_base {
         $text = '';
 
         $dashboards = [];
-        foreach (dashboard::get_for_course($courseid, $canmanage) as $dash) {
+        foreach (dashboard::get_for_course($courseid, access::can_manage_dashboards($context)) as $dash) {
             $url = new moodle_url('/blocks/cr_extension/dashboard.php', ['id' => $dash->id]);
             $dashboards[] = html_writer::link($url, format_string($dash->name, true, ['context' => $context]),
                 $dash->visible ? [] : ['class' => 'dimmed_text']);
@@ -155,12 +155,18 @@ class block_cr_extension extends block_base {
                 html_writer::alist($dashboards, ['class' => 'list-unstyled mb-2']);
         }
 
-        // Reports this user may view here, keeping only those with charts.
-        $reports = data_provider::get_available_reports($courseid, (int) $USER->id);
-        $counts = chart_definition::count_by_report(array_keys($reports), $canmanage);
+        // Reports this user may view here, keeping only those with charts. Only reports that have
+        // charts at all go through Configurable Reports' permission check, which is the costly part.
+        $reports = data_provider::get_available_reports($courseid, (int) $USER->id,
+            chart_definition::report_ids_with_charts());
+        $reportids = array_keys($reports);
+        // Hidden charts count only for reports this user manages, as on view.php.
+        $manageable = access::manageable_report_ids($reportids, (int) $USER->id);
+        $visiblecounts = chart_definition::count_by_report($reportids, false);
+        $allcounts = $manageable ? chart_definition::count_by_report($manageable, true) : [];
         $items = [];
         foreach ($reports as $reportid => $name) {
-            if (!empty($counts[$reportid])) {
+            if (!empty($visiblecounts[$reportid]) || !empty($allcounts[$reportid])) {
                 $url = new moodle_url('/blocks/cr_extension/view.php', ['id' => $reportid, 'courseid' => $courseid]);
                 $items[] = html_writer::link($url, $name);
             }
@@ -195,7 +201,7 @@ class block_cr_extension extends block_base {
         $this->content->text = dashboard_view::skeleton($dash);
         $links = [html_writer::link(new moodle_url('/blocks/cr_extension/dashboard.php', ['id' => $dash->id]),
             get_string('opendashboard', 'block_cr_extension'))];
-        if (access::can_manage_any(access::course_context($courseid))) {
+        if (access::can_manage_dashboards(access::course_context($courseid))) {
             $links[] = html_writer::link(new moodle_url('/blocks/cr_extension/dashboard_edit.php',
                 ['courseid' => $courseid, 'id' => $dash->id]), get_string('editdashboard', 'block_cr_extension'));
         }

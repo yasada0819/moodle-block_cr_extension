@@ -58,7 +58,7 @@ if (empty($dash->visible)) {
     echo $OUTPUT->notification(get_string('dashboardhidden', 'block_cr_extension'), 'info', false);
 }
 echo dashboard_view::skeleton($dash);
-if (access::can_manage_any($context)) {
+if (access::can_manage_dashboards($context)) {
     $edit = new moodle_url('/blocks/cr_extension/dashboard_edit.php', ['id' => $id, 'courseid' => $course->id]);
     $manage = new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => $course->id]);
     echo html_writer::tag('p', html_writer::link($edit, get_string('editdashboard', 'block_cr_extension')) . ' | ' .

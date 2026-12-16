@@ -9,12 +9,12 @@ Status: alpha. Chart types: bar, line, bar and line, pivot, pie / doughnut, scat
 | Page | What it does |
 |---|---|
 | Block | Three modes (block settings): a list of the dashboards and the reports with charts of this course; one dashboard, embedded; or one chart. Viewers who may not see the content get an empty (hidden) block. People who manage reports get a link to the management page in every mode (on the Dashboard /my, the site-level page). |
-| `manage.php?courseid=` (site: `courseid=1`, also under Site administration > Reports) | Reports you may manage (as in Configurable Reports) and their charts: view, show / hide (eye icon), edit, delete each chart; add a chart, view all charts, display settings. Dashboards of the course, with the same icons. A hidden chart or dashboard is seen only by people who manage it. |
+| `manage.php?courseid=` (site: `courseid=1`, also under Site administration > Reports) | Reports you may manage (as in Configurable Reports) and their charts: view, show / hide (eye icon), edit, delete each chart; add a chart, view all charts, display settings. Dashboards of the course, with the same icons (only for `managereports`: dashboards belong to the course, not to a report owner, so `manageownreports` alone is not enough). A hidden chart is seen only by people who manage its report; a hidden dashboard only by people with `managereports`. |
 | `edit.php?reportid=` | Choose a chart type, then set it up with the report's columns as pull-downs. |
 | `copy.php?courseid=` | Copy reports (and their charts) from another course into this course. The destination is always this course; you choose the source course, then the reports. Needs `managereports` here. |
 | `migrate.php?courseid=` | Migrate legacy charts: plots stored inside this course's SQL reports (the old Extension's ten plot types and Configurable Reports' pChart bar / line / pie) are copied as CRE charts. The originals stay in Configurable Reports; migrated plots are recognised and not copied twice. |
 | `dashboard.php?id=` | A dashboard: rows of cells, each one chart, the first rows of a report, or text (Markdown or HTML, cleaned by `format_text()`). Filled by `dashboard.js` one report at a time (cells of the same report share one SQL run); cells whose report the viewer may not see are left out. No persistent cache. |
-| `dashboard_edit.php?courseid=` | Add / edit / delete a dashboard, with an inline layout editor (`dashboardbuilder.js`). |
+| `dashboard_edit.php?courseid=` | Add / edit / delete a dashboard, with an inline layout editor (`dashboardbuilder.js`). Needs `managereports` here. |
 | `report_settings.php?reportid=` | Display settings per report (for now: whether to show the table). |
 | `view.php?id=[&chartid=]` | All charts, or one chart when `chartid` is given (each chart has its own URL); tabs switch between them. Each chart can be saved as PNG / JPEG in the browser. Rows are paged, and shown only if the display settings say so. No data download: Configurable Reports already offers it. Takes the place of viewreport.php; viewreport.php keeps working. |
 
@@ -37,7 +37,7 @@ block settings ──▶ data_provider ──▶ chart builder ──▶ Chart.j
 - `classes/local/chart/{bar,line,combo,pivot,pie,scatter,radar}.php` — the type-specific fields and the Chart.js config.
 - `classes/local/chart/tiler.php` — tiles for every chart type: splits the rows by a column and, with "same scale", gives all tiles one value range (suggestedMin / suggestedMax, stacked totals counted). A tiled chart is saved as one image of the whole grid.
 - `classes/local/sql_columns.php` — column names from the SELECT clause, used when a report returns no rows so the pull-downs are never empty.
-- `classes/local/access.php` — chart management follows Configurable Reports' `managereports` / `manageownreports`; no capability of its own.
+- `classes/local/access.php` — chart management follows Configurable Reports' `managereports` / `manageownreports` (per report, with the owner check); dashboard management needs `managereports`; no capability of its own.
 
 ## Relationship to the other plugins
 
