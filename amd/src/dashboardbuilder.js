@@ -132,13 +132,17 @@ define([], function() {
             {value: 'empty', label: s.cellempty},
             {value: 'chart', label: s.cellchart},
             {value: 'table', label: s.celltable},
-        ], cell.type, s.cellchart + ' / ' + s.celltable, function(v) {
+            {value: 'text', label: s.celltext},
+        ], cell.type, s.cellchart + ' / ' + s.celltable + ' / ' + s.celltext, function(v) {
             Object.keys(cell).forEach(function(k) {
                 delete cell[k];
             });
             cell.type = v;
             if (v === 'table') {
                 cell.rows = 10;
+            } else if (v === 'text') {
+                cell.format = 'markdown';
+                cell.text = '';
             }
             save();
         }));
@@ -164,6 +168,25 @@ define([], function() {
                 cell.rows = parseInt(v, 10);
                 save();
             }));
+        } else if (cell.type === 'text') {
+            box.appendChild(select([
+                {value: 'markdown', label: s.formatmarkdown},
+                {value: 'html', label: s.formathtml},
+            ], cell.format || 'markdown', s.celltext, function(v) {
+                cell.format = v;
+                save();
+            }));
+            var area = el('textarea', 'form-control form-control-sm');
+            area.rows = 4;
+            area.maxLength = config.maxtext;
+            area.value = cell.text || '';
+            area.setAttribute('aria-label', s.celltext);
+            // Update the hidden field only: a redraw would take the focus out of the text box.
+            area.addEventListener('input', function() {
+                cell.text = area.value;
+                input.value = JSON.stringify(layout);
+            });
+            box.appendChild(area);
         }
         return box;
     };
