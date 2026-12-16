@@ -63,6 +63,12 @@ class dashboard_view {
                 $key = "{$r}-{$c}";
                 if ($cell['type'] === 'empty') {
                     $cells .= \html_writer::div('', 'cr-dash-cell cr-dash-empty');
+                } else if ($cell['type'] === 'text') {
+                    // No report to read: drawn now, cleaned by format_text() like any user text.
+                    $format = $cell['format'] === 'html' ? FORMAT_HTML : FORMAT_MARKDOWN;
+                    $cells .= \html_writer::div(
+                        format_text($cell['text'], $format, ['context' => access::course_context((int) $dashboard->courseid)]),
+                        'cr-dash-cell cr-dash-text p-2', ['style' => 'min-width:0;']);
                 } else if (isset($reportof[$key])) {
                     $cells .= \html_writer::div($loading, 'cr-dash-cell border rounded p-2',
                         ['data-key' => $key, 'data-reportid' => $reportof[$key], 'style' => 'min-width:0;']);

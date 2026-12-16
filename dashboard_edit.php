@@ -112,8 +112,8 @@ foreach ($layout['rows'] as $row) {
 }
 
 $strings = [];
-foreach (['row', 'columns', 'cellempty', 'cellchart', 'celltable', 'tablerows', 'addrow', 'moveup', 'movedown', 'deleterow',
-        'choose'] as $key) {
+foreach (['row', 'columns', 'cellempty', 'cellchart', 'celltable', 'celltext', 'formatmarkdown', 'formathtml', 'tablerows',
+        'addrow', 'moveup', 'movedown', 'deleterow', 'choose'] as $key) {
     $strings[$key] = get_string('builder_' . $key, 'block_cr_extension');
 }
 $builder = [
@@ -122,6 +122,7 @@ $builder = [
     'tablerows' => dashboard::TABLE_ROWS,
     'maxcols' => dashboard::MAX_COLS,
     'maxrows' => dashboard::MAX_ROWS,
+    'maxtext' => dashboard::MAX_TEXT,
     'strings' => $strings,
 ];
 

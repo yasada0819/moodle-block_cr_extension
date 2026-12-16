@@ -31,7 +31,10 @@ use stdClass;
  * - management follows Configurable Reports' manage capabilities, like charts.
  *
  * Layout JSON: {"rows": [{"cols": 2, "cells": [{"type": "chart", "chartid": 5},
- * {"type": "table", "reportid": 3, "rows": 10}, {"type": "empty"}]}]}
+ * {"type": "table", "reportid": 3, "rows": 10}, {"type": "text", "format": "markdown", "text": "..."},
+ * {"type": "empty"}]}]}
+ *
+ * Text cells read no report: they are drawn with the page through format_text().
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
@@ -50,6 +53,9 @@ class dashboard {
 
     /** @var int[] Row counts offered for table cells. */
     public const TABLE_ROWS = [5, 10, 20, 50];
+
+    /** @var int Longest text in a text cell. */
+    public const MAX_TEXT = 10000;
 
     /**
      * Dashboards of a course.
@@ -163,6 +169,13 @@ class dashboard {
         $type = $cell['type'] ?? 'empty';
         if ($type === 'chart' && (int) ($cell['chartid'] ?? 0) > 0) {
             return ['type' => 'chart', 'chartid' => (int) $cell['chartid']];
+        }
+        if ($type === 'text' && is_string($cell['text'] ?? null)) {
+            return [
+                'type' => 'text',
+                'format' => ($cell['format'] ?? '') === 'html' ? 'html' : 'markdown',
+                'text' => \core_text::substr($cell['text'], 0, self::MAX_TEXT),
+            ];
         }
         if ($type === 'table' && (int) ($cell['reportid'] ?? 0) > 0) {
             $rows = (int) ($cell['rows'] ?? 10);
