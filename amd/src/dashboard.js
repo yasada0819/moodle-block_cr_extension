@@ -21,8 +21,6 @@
  * pile up on the database and the dashboard fills in step by step. Cells the
  * viewer may not see are removed, and so is a row left with nothing in it.
  *
- * No grunt build: amd/build/dashboard.min.js is a copy of this file.
- *
  * @module     block_cr_extension/dashboard
  * @copyright  2026 yasada0819
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later

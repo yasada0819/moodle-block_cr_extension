@@ -58,6 +58,17 @@ block settings ──▶ data_provider ──▶ chart builder ──▶ Chart.j
 - `%%FILTER_*%%` placeholders get no value: the block has no filter UI yet.
 - `%%COURSEID%%` is the course of the page showing the block (the site on the Dashboard).
 
+## Building the JavaScript
+
+`amd/build/*.min.js` and their `.map` files are the output of Moodle's grunt. After changing `amd/src/`, rebuild from a Moodle checkout with the plugin under `blocks/cr_extension` (`public/blocks/cr_extension` from Moodle 5.1):
+
+```
+cd public/blocks/cr_extension
+npx grunt amd
+```
+
+and commit `amd/src` and `amd/build` together.
+
 ## License
 
 GNU GPL v3 or later.
