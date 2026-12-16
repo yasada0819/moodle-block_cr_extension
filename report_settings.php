@@ -54,11 +54,11 @@ if ($form->is_cancelled()) {
     redirect($manageurl);
 }
 if ($data = $form->get_data()) {
-    report_settings::save($reportid, $data->viewmode, !empty($data->showtable));
+    report_settings::save($reportid, !empty($data->showtable));
     redirect($manageurl, get_string('settingssaved', 'block_cr_extension'), null, \core\output\notification::NOTIFY_SUCCESS);
 }
 $settings = report_settings::get($reportid);
-$form->set_data(['viewmode' => $settings->viewmode, 'showtable' => $settings->showtable ? 1 : 0]);
+$form->set_data(['showtable' => $settings->showtable ? 1 : 0]);
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('displaysettings', 'block_cr_extension') . ': ' . format_string($report->name));

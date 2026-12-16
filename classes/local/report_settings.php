@@ -21,7 +21,9 @@ use stdClass;
 /**
  * Display settings of a report on the CRE view page.
  *
- * A report without a row uses the defaults: all charts on one page, table shown.
+ * A report without a row uses the defaults (table shown). Which charts are
+ * shown is not a setting: view.php shows all charts, or one when the URL
+ * names it with chartid.
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
@@ -32,22 +34,16 @@ class report_settings {
     /** @var string Table name. */
     public const TABLE = 'block_cr_extension_report';
 
-    /** @var string Every chart on one page. */
-    public const VIEW_ALL = 'all';
-    /** @var string One chart at a time, with tabs. */
-    public const VIEW_SINGLE = 'single';
-
     /**
      * Settings of a report, with defaults filled in.
      *
      * @param int $reportid
-     * @return stdClass viewmode, showtable
+     * @return stdClass showtable
      */
     public static function get(int $reportid): stdClass {
         global $DB;
         $record = $DB->get_record(self::TABLE, ['reportid' => $reportid]);
         return (object) [
-            'viewmode' => ($record->viewmode ?? '') === self::VIEW_SINGLE ? self::VIEW_SINGLE : self::VIEW_ALL,
             'showtable' => $record ? (bool) $record->showtable : true,
         ];
     }
@@ -56,15 +52,13 @@ class report_settings {
      * Save the settings of a report.
      *
      * @param int $reportid
-     * @param string $viewmode
      * @param bool $showtable
      * @return void
      */
-    public static function save(int $reportid, string $viewmode, bool $showtable): void {
+    public static function save(int $reportid, bool $showtable): void {
         global $DB;
         $record = (object) [
             'reportid' => $reportid,
-            'viewmode' => $viewmode === self::VIEW_SINGLE ? self::VIEW_SINGLE : self::VIEW_ALL,
             'showtable' => $showtable ? 1 : 0,
             'timemodified' => time(),
         ];
@@ -86,8 +80,7 @@ class report_settings {
     public static function copy(int $fromreportid, int $toreportid): void {
         global $DB;
         if ($DB->record_exists(self::TABLE, ['reportid' => $fromreportid])) {
-            $settings = self::get($fromreportid);
-            self::save($toreportid, $settings->viewmode, $settings->showtable);
+            self::save($toreportid, self::get($fromreportid)->showtable);
         }
     }
 }

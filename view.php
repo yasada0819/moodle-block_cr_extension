@@ -17,8 +17,9 @@
 /**
  * View a report: its charts and, if the report settings say so, its rows.
  *
- * Charts are shown all on one page or one at a time with tabs, as set per
- * report. There is no data download: Configurable Reports already offers it.
+ * Without chartid every chart is shown; with chartid only that one, so each
+ * chart has its own URL. With several charts, tabs switch between "All" and
+ * each chart. There is no data download: Configurable Reports already offers it.
  * Each chart can be saved as a PNG or JPEG image.
  *
  * This page takes the place of viewreport.php for CRE users; viewreport.php
@@ -61,20 +62,16 @@ $reportname = format_string($report->name, true, ['context' => $context]);
 $settings = report_settings::get($id);
 $charts = chart_definition::get_for_report($id);
 
-// One chart at a time: the chosen one, or the first.
-$single = $settings->viewmode === report_settings::VIEW_SINGLE && count($charts) > 1;
-if ($single) {
-    $current = $charts[0];
-    foreach ($charts as $chart) {
-        if ((int) $chart->id === $chartid) {
-            $current = $chart;
-        }
+// One chart when the URL names it, otherwise all of them.
+$current = null;
+foreach ($charts as $chart) {
+    if ((int) $chart->id === $chartid) {
+        $current = $chart;
     }
-    $chartid = (int) $current->id;
 }
 
 $baseurl = new moodle_url('/blocks/cr_extension/view.php', ['id' => $id, 'courseid' => $course->id]);
-$url = $single ? new moodle_url($baseurl, ['chartid' => $chartid]) : $baseurl;
+$url = $current ? new moodle_url($baseurl, ['chartid' => $current->id]) : $baseurl;
 $PAGE->set_url($url);
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
@@ -91,14 +88,15 @@ if (trim($report->summary ?? '') !== '') {
 
 // Charts. Inserted as built, never through format_text(), which strips canvas.
 if ($charts && !$data->is_empty()) {
-    if ($single) {
-        $tabs = [];
+    if (count($charts) > 1) {
+        $tabs = [new tabobject('all', $baseurl, get_string('allcharts', 'block_cr_extension'))];
         foreach ($charts as $chart) {
-            $tabs[] = new tabobject((string) $chart->id, new moodle_url($baseurl, ['chartid' => $chart->id]), format_string($chart->name));
+            $tabs[] = new tabobject((string) $chart->id, new moodle_url($baseurl, ['chartid' => $chart->id]),
+                format_string($chart->name));
         }
-        echo $OUTPUT->tabtree($tabs, (string) $chartid);
+        echo $OUTPUT->tabtree($tabs, $current ? (string) $current->id : 'all');
     }
-    foreach ($single ? [$current] : $charts as $chart) {
+    foreach ($current ? [$current] : $charts as $chart) {
         try {
             echo chart_definition::render($chart, $data, $reportname);
         } catch (moodle_exception $e) {

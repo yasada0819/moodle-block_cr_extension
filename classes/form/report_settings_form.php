@@ -16,8 +16,6 @@
 
 namespace block_cr_extension\form;
 
-use block_cr_extension\local\report_settings;
-
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/formslib.php');
@@ -42,11 +40,6 @@ class report_settings_form extends \moodleform {
             $mform->addElement('hidden', $field, $this->_customdata[$field]);
             $mform->setType($field, PARAM_INT);
         }
-        $mform->addElement('select', 'viewmode', get_string('viewmode', 'block_cr_extension'), [
-            report_settings::VIEW_ALL => get_string('viewmode_all', 'block_cr_extension'),
-            report_settings::VIEW_SINGLE => get_string('viewmode_single', 'block_cr_extension'),
-        ]);
-        $mform->addHelpButton('viewmode', 'viewmode', 'block_cr_extension');
         $mform->addElement('advcheckbox', 'showtable', get_string('showtable', 'block_cr_extension'));
         $mform->setDefault('showtable', 1);
         $this->add_action_buttons();

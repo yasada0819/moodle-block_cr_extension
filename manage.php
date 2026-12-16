@@ -86,7 +86,10 @@ foreach ($reports as $report) {
             ['reportid' => $report->id, 'id' => $chart->id, 'courseid' => $course->id]);
         $delete = new moodle_url('/blocks/cr_extension/edit.php',
             ['reportid' => $report->id, 'delete' => $chart->id, 'courseid' => $course->id]);
+        $viewchart = new moodle_url('/blocks/cr_extension/view.php',
+            ['id' => $report->id, 'courseid' => $course->id, 'chartid' => $chart->id]);
         $items[] = format_string($chart->name) . ' (' . get_string('chart_' . $chart->charttype, 'block_cr_extension') . ') ' .
+            $OUTPUT->action_icon($viewchart, new pix_icon('t/preview', get_string('viewchart', 'block_cr_extension'))) .
             $OUTPUT->action_icon($edit, new pix_icon('t/edit', get_string('edit'))) .
             $OUTPUT->action_icon($delete, new pix_icon('t/delete', get_string('delete')));
     }
@@ -98,7 +101,7 @@ foreach ($reports as $report) {
     $settings = new moodle_url('/blocks/cr_extension/report_settings.php', ['reportid' => $report->id, 'courseid' => $course->id]);
     $actions = html_writer::link($add, get_string('addchart', 'block_cr_extension'), ['class' => 'btn btn-secondary btn-sm me-1']) .
         html_writer::link($settings, get_string('displaysettings', 'block_cr_extension'), ['class' => 'btn btn-secondary btn-sm me-1']) .
-        html_writer::link($view, get_string('view'), ['class' => 'btn btn-secondary btn-sm']);
+        html_writer::link($view, get_string('viewallcharts', 'block_cr_extension'), ['class' => 'btn btn-secondary btn-sm']);
 
     $table->data[] = [format_string($report->name), $charts, $actions];
 }

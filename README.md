@@ -9,11 +9,11 @@ Status: alpha. Chart types: bar, line, bar and line, pie / doughnut, scatter / b
 | Page | What it does |
 |---|---|
 | Block | Lists the reports of this course that have charts and that you may view. Managers also get a link to the management page. No settings. |
-| `manage.php?courseid=` | Reports you may manage (as in Configurable Reports) and their charts: add, edit, delete. |
+| `manage.php?courseid=` | Reports you may manage (as in Configurable Reports) and their charts: view, edit, delete each chart; add a chart, view all charts, display settings. |
 | `edit.php?reportid=` | Choose a chart type, then set it up with the report's columns as pull-downs. |
 | `copy.php?courseid=` | Copy reports (and their charts) from another course into this course. The destination is always this course; you choose the source course, then the reports. Needs `managereports` here. |
-| `report_settings.php?reportid=` | Display settings per report: all charts on one page or one at a time (tabs), and whether to show the table. |
-| `view.php?id=` | Charts (each can be saved as PNG / JPEG in the browser) and rows (paged). No data download: Configurable Reports already offers it. Takes the place of viewreport.php; viewreport.php keeps working. |
+| `report_settings.php?reportid=` | Display settings per report (for now: whether to show the table). |
+| `view.php?id=[&chartid=]` | All charts, or one chart when `chartid` is given (each chart has its own URL); tabs switch between them. Each chart can be saved as PNG / JPEG in the browser. Rows are paged, and shown only if the display settings say so. No data download: Configurable Reports already offers it. Takes the place of viewreport.php; viewreport.php keeps working. |
 
 Chart definitions are stored per report in `block_cr_extension_chart`, so the block, the view page and later the dashboard share them. Display settings are in `block_cr_extension_report`.
 
