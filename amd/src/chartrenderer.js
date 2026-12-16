@@ -22,8 +22,6 @@
  * one image of the whole grid. Images are made in the browser from the drawn
  * canvases; nothing is sent to the server.
  *
- * No grunt build: amd/build/chartrenderer.min.js is a copy of this file.
- *
  * @module     block_cr_extension/chartrenderer
  * @copyright  2026 yasada0819
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later

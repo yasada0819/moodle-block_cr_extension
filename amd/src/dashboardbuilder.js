@@ -22,8 +22,6 @@
  * hidden field on every change. The server normalises whatever it receives.
  * Labels are set with textContent, never as HTML.
  *
- * No grunt build: amd/build/dashboardbuilder.min.js is a copy of this file.
- *
  * @module     block_cr_extension/dashboardbuilder
  * @copyright  2026 yasada0819
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
