@@ -2,7 +2,7 @@
 
 Charts for [Configurable Reports](https://github.com/jleyva/moodle-block_configurablereports) SQL reports, drawn **outside** Configurable Reports. No file of `block_configurable_reports` is modified.
 
-Status: alpha. Radar chart only.
+Status: alpha. Chart types: bar, line, bar and line, pie / doughnut, scatter / bubble, radar.
 
 ## Pages
 
@@ -28,7 +28,9 @@ block settings ──▶ data_provider ──▶ chart builder ──▶ Chart.j
 
 - `classes/local/data_provider.php` — the single entry point for reading report results. Charts, downloads, the dashboard and AI consultation are meant to share it, so the permission check lives in one place.
 - `classes/local/aggregator.php` — `aggregate()` / `percentile()` shared by every chart type (previously copied into each plot plugin of `block_configurablereports_extension`).
-- `classes/local/chart/radar.php` — builds the Chart.js config from column names, and defines its own form fields.
+- `classes/local/chart/base.php` — what every chart type shares: form wiring, legend and height, stored settings ↔ form.
+- `classes/local/chart/series_chart.php` — label column + up to five series with aggregation (bar, line, combo, radar). A type can add one pull-down per series (line: axis; combo: bar or line).
+- `classes/local/chart/{bar,line,combo,pie,scatter,radar}.php` — the type-specific fields and the Chart.js config.
 - `classes/local/sql_columns.php` — column names from the SELECT clause, used when a report returns no rows so the pull-downs are never empty.
 - `classes/local/access.php` — chart management follows Configurable Reports' `managereports` / `manageownreports`; no capability of its own.
 

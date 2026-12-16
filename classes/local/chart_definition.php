@@ -16,7 +16,6 @@
 
 namespace block_cr_extension\local;
 
-use block_cr_extension\local\chart\radar;
 use stdClass;
 
 /**
@@ -41,7 +40,12 @@ class chart_definition {
      */
     public static function types(): array {
         return [
-            'radar' => radar::class,
+            'bar' => chart\bar::class,
+            'line' => chart\line::class,
+            'combo' => chart\combo::class,
+            'pie' => chart\pie::class,
+            'scatter' => chart\scatter::class,
+            'radar' => chart\radar::class,
         ];
     }
 
