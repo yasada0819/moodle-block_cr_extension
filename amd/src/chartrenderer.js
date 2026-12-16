@@ -17,8 +17,9 @@
  * Chart.js renderer for block_cr_extension.
  *
  * Initialises every canvas.cr-chartjs-pending on the page from its
- * data-chartjs-config attribute. Same contract as the renderer in
- * block_configurablereports_extension, so the PHP side can stay engine-agnostic.
+ * data-chartjs-config attribute, and saves a chart as an image when a
+ * .cr-chart-download button next to it is clicked. Images are made in the
+ * browser from the drawn canvas; nothing is sent to the server.
  *
  * No grunt build: amd/build/chartrenderer.min.js is a copy of this file.
  *
@@ -28,9 +29,53 @@
  */
 define(['core/chartjs'], function(Chart) {
 
+    var downloadsBound = false;
+
+    /**
+     * Data URL of a canvas. JPEG has no transparency, so it gets a white background
+     * (otherwise the transparent parts turn black).
+     *
+     * @param {HTMLCanvasElement} canvas
+     * @param {string} format png or jpeg
+     * @returns {string}
+     */
+    var toDataUrl = function(canvas, format) {
+        if (format !== 'jpeg') {
+            return canvas.toDataURL('image/png');
+        }
+        var copy = document.createElement('canvas');
+        copy.width = canvas.width;
+        copy.height = canvas.height;
+        var ctx = copy.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, copy.width, copy.height);
+        ctx.drawImage(canvas, 0, 0);
+        return copy.toDataURL('image/jpeg', 0.92);
+    };
+
+    /**
+     * Save the chart next to a clicked download button.
+     *
+     * @param {HTMLElement} button
+     */
+    var download = function(button) {
+        var wrap = button.closest('.block-cr-extension-chartwrap');
+        var canvas = wrap ? wrap.querySelector('canvas') : null;
+        if (!canvas) {
+            return;
+        }
+        var format = button.getAttribute('data-format') === 'jpeg' ? 'jpeg' : 'png';
+        var link = document.createElement('a');
+        link.href = toDataUrl(canvas, format);
+        link.download = (button.getAttribute('data-filename') || 'chart') + (format === 'jpeg' ? '.jpg' : '.png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
     return {
         /**
-         * Initialise all pending canvases on the page.
+         * Initialise all pending canvases on the page, and the download buttons once.
          */
         initAll: function() {
             document.querySelectorAll('canvas.cr-chartjs-pending').forEach(function(canvas) {
@@ -46,6 +91,17 @@ define(['core/chartjs'], function(Chart) {
                     console.error('block_cr_extension: failed to initialise chart', e);
                 }
             });
+
+            if (!downloadsBound) {
+                downloadsBound = true;
+                document.addEventListener('click', function(e) {
+                    var button = e.target.closest('.cr-chart-download');
+                    if (button) {
+                        e.preventDefault();
+                        download(button);
+                    }
+                });
+            }
         },
     };
 });

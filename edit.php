@@ -130,6 +130,7 @@ $form = new chart_form(null, [
     'id' => $id,
     'charttype' => $charttype,
     'columns' => $options,
+    'seriescount' => count($config['series'] ?? []),
 ]);
 
 if ($form->is_cancelled()) {

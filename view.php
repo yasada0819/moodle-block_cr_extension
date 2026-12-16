@@ -15,7 +15,12 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * View a report: its charts, its rows and a download.
+ * View a report: its charts and, if the report settings say so, its rows.
+ *
+ * Without chartid every chart is shown; with chartid only that one, so each
+ * chart has its own URL. With several charts, tabs switch between "All" and
+ * each chart. There is no data download: Configurable Reports already offers it.
+ * Each chart can be saved as a PNG or JPEG image.
  *
  * This page takes the place of viewreport.php for CRE users; viewreport.php
  * keeps working as Configurable Reports' own view.
@@ -28,12 +33,13 @@
 use block_cr_extension\local\access;
 use block_cr_extension\local\chart_definition;
 use block_cr_extension\local\data_provider;
+use block_cr_extension\local\report_settings;
 
 require(__DIR__ . '/../../config.php');
 
 $id = required_param('id', PARAM_INT);
 $courseid = optional_param('courseid', 0, PARAM_INT);
-$download = optional_param('download', '', PARAM_ALPHA);
+$chartid = optional_param('chartid', 0, PARAM_INT);
 $page = optional_param('page', 0, PARAM_INT);
 $perpage = 50;
 
@@ -53,14 +59,19 @@ $context = access::course_context((int) $course->id);
 // Permission check, SQL preparation and execution all happen here.
 $data = data_provider::get_dataset($id, (int) $course->id, (int) $USER->id);
 $reportname = format_string($report->name, true, ['context' => $context]);
+$settings = report_settings::get($id);
+$charts = chart_definition::get_for_report($id);
 
-if ($download !== '') {
-    // Raw values, as Configurable Reports exports them.
-    \core\dataformat::download_data(clean_filename($reportname), $download, $data->columns, $data->rows);
-    die;
+// One chart when the URL names it, otherwise all of them.
+$current = null;
+foreach ($charts as $chart) {
+    if ((int) $chart->id === $chartid) {
+        $current = $chart;
+    }
 }
 
-$url = new moodle_url('/blocks/cr_extension/view.php', ['id' => $id, 'courseid' => $course->id]);
+$baseurl = new moodle_url('/blocks/cr_extension/view.php', ['id' => $id, 'courseid' => $course->id]);
+$url = $current ? new moodle_url($baseurl, ['chartid' => $current->id]) : $baseurl;
 $PAGE->set_url($url);
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
@@ -76,11 +87,18 @@ if (trim($report->summary ?? '') !== '') {
 }
 
 // Charts. Inserted as built, never through format_text(), which strips canvas.
-$charts = chart_definition::get_for_report($id);
 if ($charts && !$data->is_empty()) {
-    foreach ($charts as $chart) {
+    if (count($charts) > 1) {
+        $tabs = [new tabobject('all', $baseurl, get_string('allcharts', 'block_cr_extension'))];
+        foreach ($charts as $chart) {
+            $tabs[] = new tabobject((string) $chart->id, new moodle_url($baseurl, ['chartid' => $chart->id]),
+                format_string($chart->name));
+        }
+        echo $OUTPUT->tabtree($tabs, $current ? (string) $current->id : 'all');
+    }
+    foreach ($current ? [$current] : $charts as $chart) {
         try {
-            echo chart_definition::render($chart, $data);
+            echo chart_definition::render($chart, $data, $reportname);
         } catch (moodle_exception $e) {
             if ($canmanage) {
                 echo $OUTPUT->notification(format_string($chart->name) . ': ' . $e->getMessage(), 'warning', false);
@@ -93,7 +111,7 @@ if ($charts && !$data->is_empty()) {
 // Rows.
 if ($data->is_empty()) {
     echo $OUTPUT->notification(get_string('nodata', 'block_cr_extension'), 'info', false);
-} else {
+} else if ($settings->showtable) {
     // Cells go through format_text() like in Configurable Reports, so links built in SQL still work.
     $table = new html_table();
     $table->head = array_map('s', $data->columns);
@@ -110,8 +128,9 @@ if ($data->is_empty()) {
     if ($data->truncated) {
         echo $OUTPUT->notification(get_string('truncated', 'block_cr_extension', data_provider::MAX_ROWS), 'warning', false);
     }
-    echo $OUTPUT->download_dataformat_selector(get_string('downloadas', 'table'), $url->out_omit_querystring(),
-        'download', ['id' => $id, 'courseid' => $course->id]);
+} else if (!$charts) {
+    // Nothing would be shown at all.
+    echo $OUTPUT->notification(get_string('nothingtoshow', 'block_cr_extension'), 'info', false);
 }
 
 $links = [html_writer::link(new moodle_url('/blocks/configurable_reports/viewreport.php',

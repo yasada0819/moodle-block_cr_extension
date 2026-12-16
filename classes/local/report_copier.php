@@ -30,7 +30,7 @@ use stdClass;
  * - components are checked with Configurable Reports' import validation when
  *   it exists (5.3.3). A report whose components would lose an element is not
  *   copied: dropping a permission element could widen who sees the report;
- * - the CRE charts of the report are copied with it.
+ * - the CRE charts and display settings of the report are copied with it.
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
@@ -153,6 +153,7 @@ class report_copier {
         foreach (chart_definition::get_for_report($reportid) as $chart) {
             chart_definition::save($newid, $chart->charttype, $chart->name, chart_definition::config($chart));
         }
+        report_settings::copy($reportid, $newid);
         $transaction->allow_commit();
 
         return self::COPIED;

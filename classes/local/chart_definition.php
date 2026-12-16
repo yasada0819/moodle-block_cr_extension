@@ -16,7 +16,6 @@
 
 namespace block_cr_extension\local;
 
-use block_cr_extension\local\chart\radar;
 use stdClass;
 
 /**
@@ -41,7 +40,12 @@ class chart_definition {
      */
     public static function types(): array {
         return [
-            'radar' => radar::class,
+            'bar' => chart\bar::class,
+            'line' => chart\line::class,
+            'combo' => chart\combo::class,
+            'pie' => chart\pie::class,
+            'scatter' => chart\scatter::class,
+            'radar' => chart\radar::class,
         ];
     }
 
@@ -139,17 +143,18 @@ class chart_definition {
     }
 
     /**
-     * Render one stored chart as a canvas for chartrenderer.js.
+     * Render one stored chart as a canvas for chartrenderer.js, with image download buttons.
      *
      * The caller must load block_cr_extension/chartrenderer once per page. The
      * canvas must not pass through format_text(), which strips it.
      *
      * @param stdClass $chart
      * @param dataset $data
+     * @param string $reportname Used in the image file name.
      * @return string HTML
      * @throws \moodle_exception
      */
-    public static function render(stdClass $chart, dataset $data): string {
+    public static function render(stdClass $chart, dataset $data, string $reportname = ''): string {
         $chartjs = self::build($chart, $data);
         $height = max(200, min(1200, (int) (self::config($chart)['height'] ?? 400)));
         $name = format_string($chart->name);
@@ -159,8 +164,24 @@ class chart_definition {
             'aria-label' => $name,
             'data-chartjs-config' => json_encode($chartjs, JSON_UNESCAPED_UNICODE),
         ]);
-        return \html_writer::tag('h4', $name, ['class' => 'h5 mt-3']) .
-            \html_writer::div($canvas, 'block-cr-extension-chart', ['style' => "position:relative; width:100%; height:{$height}px;"]);
+
+        // The image is made in the browser from the drawn canvas; nothing is sent to the server.
+        $filename = clean_filename(trim(($reportname !== '' ? $reportname . ' - ' : '') . $chart->name));
+        $buttons = '';
+        foreach (['png' => 'saveaspng', 'jpeg' => 'saveasjpeg'] as $format => $string) {
+            $buttons .= \html_writer::tag('button', get_string($string, 'block_cr_extension'), [
+                'type' => 'button',
+                'class' => 'btn btn-outline-secondary btn-sm me-1 cr-chart-download',
+                'data-format' => $format,
+                'data-filename' => $filename,
+            ]);
+        }
+
+        return \html_writer::start_div('block-cr-extension-chartwrap mb-3') .
+            \html_writer::tag('h4', $name, ['class' => 'h5 mt-3']) .
+            \html_writer::div($canvas, 'block-cr-extension-chart', ['style' => "position:relative; width:100%; height:{$height}px;"]) .
+            \html_writer::div($buttons, 'mt-1 text-end') .
+            \html_writer::end_div();
     }
 
     /**
