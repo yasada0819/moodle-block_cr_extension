@@ -1,6 +1,6 @@
 # block_cr_extension
 
-Charts for [Configurable Reports](https://github.com/jleyva/moodle-block_configurablereports) SQL reports, drawn **outside** Configurable Reports. No file of `block_configurable_reports` is modified.
+**Configurable Reports Extension** (設定可能レポート 機能拡張): charts, dashboards and report copying for [Configurable Reports](https://github.com/jleyva/moodle-block_configurablereports) SQL reports, drawn **outside** Configurable Reports. No file of `block_configurable_reports` is modified.
 
 Status: alpha. Chart types: bar, line, bar and line, pivot, pie / doughnut, scatter / bubble, radar. Any chart can be split into tiles (one small chart per value of a column).
 
@@ -8,8 +8,8 @@ Status: alpha. Chart types: bar, line, bar and line, pivot, pie / doughnut, scat
 
 | Page | What it does |
 |---|---|
-| Block | Three modes (block settings): a list of the dashboards and the reports with charts of this course; one dashboard, embedded; or one chart. Viewers who may not see the content get an empty (hidden) block. |
-| `manage.php?courseid=` | Reports you may manage (as in Configurable Reports) and their charts: view, edit, delete each chart; add a chart, view all charts, display settings. |
+| Block | Three modes (block settings): a list of the dashboards and the reports with charts of this course; one dashboard, embedded; or one chart. Viewers who may not see the content get an empty (hidden) block. People who manage reports get a link to the management page in every mode (on the Dashboard /my, the site-level page). |
+| `manage.php?courseid=` (site: `courseid=1`, also under Site administration > Reports) | Reports you may manage (as in Configurable Reports) and their charts: view, edit, delete each chart; add a chart, view all charts, display settings. |
 | `edit.php?reportid=` | Choose a chart type, then set it up with the report's columns as pull-downs. |
 | `copy.php?courseid=` | Copy reports (and their charts) from another course into this course. The destination is always this course; you choose the source course, then the reports. Needs `managereports` here. |
 | `dashboard.php?id=` | A dashboard: rows of cells, each one chart or the first rows of a report. Filled by `dashboard.js` one report at a time (cells of the same report share one SQL run); cells whose report the viewer may not see are left out. No persistent cache. |

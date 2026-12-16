@@ -75,12 +75,12 @@ class block_cr_extension extends block_base {
     }
 
     /**
-     * No site-level settings yet.
+     * settings.php adds a Site administration link to the site-level management page.
      *
      * @return bool
      */
     public function has_config() {
-        return false;
+        return true;
     }
 
     /**
@@ -106,6 +106,15 @@ class block_cr_extension extends block_base {
                 break;
             default:
                 $this->content_list($courseid);
+        }
+
+        // Whatever the mode, people who manage reports here get the way to the management page
+        // (on the Dashboard /my, that is the site-level page).
+        if (access::can_manage_any(access::course_context($courseid))) {
+            $links = $this->content->footer !== '' ? [$this->content->footer] : [];
+            $links[] = html_writer::link(new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => $courseid]),
+                get_string('managecharts', 'block_cr_extension'));
+            $this->content->footer = implode(' | ', $links);
         }
         return $this->content;
     }
@@ -161,13 +170,8 @@ class block_cr_extension extends block_base {
                 html_writer::alist($items, ['class' => 'list-unstyled mb-0']);
         }
         $this->content->text = $text;
-
-        if ($canmanage) {
-            $url = new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => $courseid]);
-            $this->content->footer = html_writer::link($url, get_string('managecharts', 'block_cr_extension'));
-            if ($text === '') {
-                $this->content->text = html_writer::span(get_string('nochartsyet', 'block_cr_extension'), 'text-muted');
-            }
+        if ($canmanage && $text === '') {
+            $this->content->text = html_writer::span(get_string('nochartsyet', 'block_cr_extension'), 'text-muted');
         }
     }
 
@@ -189,8 +193,13 @@ class block_cr_extension extends block_base {
             return;
         }
         $this->content->text = dashboard_view::skeleton($dash);
-        $this->content->footer = html_writer::link(new moodle_url('/blocks/cr_extension/dashboard.php', ['id' => $dash->id]),
-            get_string('opendashboard', 'block_cr_extension'));
+        $links = [html_writer::link(new moodle_url('/blocks/cr_extension/dashboard.php', ['id' => $dash->id]),
+            get_string('opendashboard', 'block_cr_extension'))];
+        if (access::can_manage_any(access::course_context($courseid))) {
+            $links[] = html_writer::link(new moodle_url('/blocks/cr_extension/dashboard_edit.php',
+                ['courseid' => $courseid, 'id' => $dash->id]), get_string('editdashboard', 'block_cr_extension'));
+        }
+        $this->content->footer = implode(' | ', $links);
     }
 
     /**
