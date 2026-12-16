@@ -25,6 +25,9 @@ use stdClass;
  * Who may manage charts: the same people who may manage the report in
  * Configurable Reports (managereports, or manageownreports for their own reports).
  *
+ * Dashboards belong to the course rather than to a report owner, so managing them
+ * needs managereports.
+ *
  * No capability of its own, so chart editing never grants more than report editing.
  *
  * @package    block_cr_extension
@@ -52,6 +55,41 @@ class access {
     public static function can_manage_any(context $context): bool {
         return has_capability('block/configurable_reports:managereports', $context)
             || has_capability('block/configurable_reports:manageownreports', $context);
+    }
+
+    /**
+     * Whether the user may manage the dashboards of this course.
+     *
+     * Dashboards belong to the course, not to a report owner, so the "own reports only"
+     * capability is not enough: only managereports may create, edit, hide, delete them
+     * or see hidden ones.
+     *
+     * @param context $context
+     * @return bool
+     */
+    public static function can_manage_dashboards(context $context): bool {
+        return has_capability('block/configurable_reports:managereports', $context);
+    }
+
+    /**
+     * Of these reports, the ids the user may manage (and so see the hidden charts of).
+     *
+     * @param int[] $reportids
+     * @param int $userid
+     * @return int[]
+     */
+    public static function manageable_report_ids(array $reportids, int $userid): array {
+        global $DB;
+        if (!$reportids) {
+            return [];
+        }
+        $result = [];
+        foreach ($DB->get_records_list('block_configurable_reports', 'id', $reportids) as $report) {
+            if (self::can_manage_report($report, $userid)) {
+                $result[] = (int) $report->id;
+            }
+        }
+        return $result;
     }
 
     /**
