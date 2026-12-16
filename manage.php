@@ -76,13 +76,8 @@ if ($dashboards) {
         $del = new moodle_url('/blocks/cr_extension/dashboard_edit.php', ['courseid' => $course->id, 'delete' => $dash->id]);
         $name = html_writer::link($view, format_string($dash->name, true, ['context' => $context]),
             $dash->visible ? [] : ['class' => 'dimmed_text']);
-        // Moodle's usual eye: shown -> "hide" icon, hidden -> "show" icon.
-        $toggle = new moodle_url('/blocks/cr_extension/dashboard_edit.php',
-            ['courseid' => $course->id, 'id' => $dash->id, 'show' => $dash->visible ? 0 : 1, 'sesskey' => sesskey()]);
-        $toggleicon = $dash->visible ? new pix_icon('t/hide', get_string('hide')) : new pix_icon('t/show', get_string('show'));
         $items[] = $name . ' ' .
             $OUTPUT->action_icon($view, new pix_icon('t/preview', get_string('viewdashboard', 'block_cr_extension'))) .
-            $OUTPUT->action_icon($toggle, $toggleicon) .
             $OUTPUT->action_icon($edit, new pix_icon('t/edit', get_string('edit'))) .
             $OUTPUT->action_icon($del, new pix_icon('t/delete', get_string('delete')));
     }
