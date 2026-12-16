@@ -59,6 +59,8 @@ class chart_form extends \moodleform {
         $mform->setType('name', PARAM_TEXT);
         $mform->addRule('name', null, 'required', null, 'client');
         $mform->addRule('name', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
+        $mform->addElement('advcheckbox', 'visible', get_string('chartvisible', 'block_cr_extension'));
+        $mform->setDefault('visible', 1);
 
         $class = $this->type_class();
         $class::define_form($mform, $this->_customdata['columns'], $this, (int) ($this->_customdata['seriescount'] ?? 0));

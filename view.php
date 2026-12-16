@@ -60,7 +60,9 @@ $context = access::course_context((int) $course->id);
 $data = data_provider::get_dataset($id, (int) $course->id, (int) $USER->id);
 $reportname = format_string($report->name, true, ['context' => $context]);
 $settings = report_settings::get($id);
-$charts = chart_definition::get_for_report($id);
+$canmanage = access::can_manage_report($report, (int) $USER->id);
+// Hidden charts are seen only by people who manage the report.
+$charts = chart_definition::get_for_report($id, $canmanage);
 
 // One chart when the URL names it, otherwise all of them.
 $current = null;
@@ -78,7 +80,6 @@ $PAGE->set_pagelayout('incourse');
 $PAGE->set_title($reportname);
 $PAGE->set_heading(format_string($course->fullname));
 
-$canmanage = access::can_manage_report($report, (int) $USER->id);
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading($reportname);
@@ -91,12 +92,15 @@ if ($charts && !$data->is_empty()) {
     if (count($charts) > 1) {
         $tabs = [new tabobject('all', $baseurl, get_string('allcharts', 'block_cr_extension'))];
         foreach ($charts as $chart) {
-            $tabs[] = new tabobject((string) $chart->id, new moodle_url($baseurl, ['chartid' => $chart->id]),
-                format_string($chart->name));
+            $label = format_string($chart->name) . ($chart->visible ? '' : ' ' . get_string('hiddensuffix', 'block_cr_extension'));
+            $tabs[] = new tabobject((string) $chart->id, new moodle_url($baseurl, ['chartid' => $chart->id]), $label);
         }
         echo $OUTPUT->tabtree($tabs, $current ? (string) $current->id : 'all');
     }
     foreach ($current ? [$current] : $charts as $chart) {
+        if (!$chart->visible) {
+            echo $OUTPUT->notification(get_string('charthidden', 'block_cr_extension', format_string($chart->name)), 'info', false);
+        }
         try {
             echo chart_definition::render($chart, $data, $reportname);
         } catch (moodle_exception $e) {

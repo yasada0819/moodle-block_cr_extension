@@ -99,15 +99,27 @@ class dashboard_view {
 
         $report = $DB->get_record('block_configurable_reports', ['id' => $reportid]);
         $canmanage = $report && access::can_manage_report($report, $userid);
+
+        // Hidden charts are seen only by people who manage the report.
+        $hide = [];
+        foreach ($cells as $key => $cell) {
+            if ($cell['type'] === 'chart' && empty($cell['chart']->visible) && !$canmanage) {
+                $hide[] = $key;
+                unset($cells[$key]);
+            }
+        }
+        if (!$cells) {
+            return ['cells' => [], 'hide' => $hide];
+        }
         try {
             $data = data_provider::get_dataset($reportid, $courseid, $userid);
         } catch (moodle_exception $e) {
             if ($canmanage && $e->errorcode !== 'reportnotavailable') {
                 $message = \html_writer::div(s($e->getMessage()), 'alert alert-warning mb-0');
-                return ['cells' => array_fill_keys(array_keys($cells), $message), 'hide' => []];
+                return ['cells' => array_fill_keys(array_keys($cells), $message), 'hide' => $hide];
             }
             // Not viewable for this user (or broken and they cannot fix it): leave the cells out.
-            return ['cells' => [], 'hide' => array_keys($cells)];
+            return ['cells' => [], 'hide' => array_merge($hide, array_keys($cells))];
         }
 
         $reportname = format_string($report->name, true, ['context' => $context]);
@@ -115,7 +127,7 @@ class dashboard_view {
         foreach ($cells as $key => $cell) {
             $out[$key] = self::cell_html($cell, $data, $context, $reportid, $courseid, $reportname, $canmanage);
         }
-        return ['cells' => $out, 'hide' => []];
+        return ['cells' => $out, 'hide' => $hide];
     }
 
     /**
@@ -141,8 +153,11 @@ class dashboard_view {
         }
 
         if ($cell['type'] === 'chart') {
+            $note = empty($cell['chart']->visible) ?
+                \html_writer::div(get_string('charthidden', 'block_cr_extension', format_string($cell['chart']->name)),
+                    'small text-muted') : '';
             try {
-                return chart_definition::render($cell['chart'], $data, $reportname);
+                return $note . chart_definition::render($cell['chart'], $data, $reportname);
             } catch (moodle_exception $e) {
                 return $canmanage ?
                     \html_writer::div(format_string($cell['chart']->name) . ': ' . s($e->getMessage()), 'alert alert-warning mb-0') :

@@ -88,5 +88,15 @@ function xmldb_block_cr_extension_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026121604, 'cr_extension');
     }
 
+    if ($oldversion < 2026121608) {
+        // Charts can be hidden: only people who manage the report see them.
+        $table = new xmldb_table('block_cr_extension_chart');
+        $field = new xmldb_field('visible', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1', 'sortorder');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_block_savepoint(true, 2026121608, 'cr_extension');
+    }
+
     return true;
 }

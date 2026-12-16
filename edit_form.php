@@ -62,11 +62,12 @@ class block_cr_extension_edit_form extends block_edit_form {
         $mform->setType('config_dashboardid', PARAM_INT);
         $mform->hideIf('config_dashboardid', 'config_displaymode', 'neq', 'dashboard');
 
-        // Charts of reports the editor may view from this page's course.
+        // Charts of reports the editor may view from this page's course (hidden ones only for managers).
         $charts = [0 => get_string('choosedots')];
         foreach (data_provider::get_available_reports($courseid, (int) $USER->id) as $reportid => $reportname) {
-            foreach (chart_definition::get_for_report((int) $reportid) as $chart) {
-                $charts[$chart->id] = $reportname . ' — ' . format_string($chart->name);
+            foreach (chart_definition::get_for_report((int) $reportid, $canmanage) as $chart) {
+                $charts[$chart->id] = $reportname . ' — ' . format_string($chart->name) .
+                    ($chart->visible ? '' : ' ' . get_string('hiddensuffix', 'block_cr_extension'));
             }
         }
         $current = (int) ($this->block->config->chartid ?? 0);

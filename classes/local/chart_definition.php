@@ -54,29 +54,50 @@ class chart_definition {
      * Charts of one report, in display order.
      *
      * @param int $reportid
+     * @param bool $includehidden Also hidden charts (for people who manage the report).
      * @return stdClass[]
      */
-    public static function get_for_report(int $reportid): array {
+    public static function get_for_report(int $reportid, bool $includehidden = true): array {
         global $DB;
-        return array_values($DB->get_records(self::TABLE, ['reportid' => $reportid], 'sortorder ASC, id ASC'));
+        $params = ['reportid' => $reportid];
+        if (!$includehidden) {
+            $params['visible'] = 1;
+        }
+        return array_values($DB->get_records(self::TABLE, $params, 'sortorder ASC, id ASC'));
     }
 
     /**
      * Number of charts per report.
      *
      * @param int[] $reportids
+     * @param bool $includehidden
      * @return array reportid => count
      */
-    public static function count_by_report(array $reportids): array {
+    public static function count_by_report(array $reportids, bool $includehidden = true): array {
         global $DB;
         if (!$reportids) {
             return [];
         }
         [$insql, $params] = $DB->get_in_or_equal($reportids);
+        $where = $includehidden ? '' : ' AND visible = 1';
         return $DB->get_records_sql_menu(
-            "SELECT reportid, COUNT(1) FROM {" . self::TABLE . "} WHERE reportid $insql GROUP BY reportid",
+            "SELECT reportid, COUNT(1) FROM {" . self::TABLE . "} WHERE reportid $insql{$where} GROUP BY reportid",
             $params
         );
+    }
+
+    /**
+     * Show or hide a chart.
+     *
+     * @param int $id
+     * @param bool $visible
+     * @return void
+     */
+    public static function set_visible(int $id, bool $visible): void {
+        global $DB, $USER;
+        $DB->update_record(self::TABLE, (object) [
+            'id' => $id, 'visible' => $visible ? 1 : 0, 'usermodified' => $USER->id, 'timemodified' => time(),
+        ]);
     }
 
     /**
@@ -109,9 +130,11 @@ class chart_definition {
      * @param string $name
      * @param array $config
      * @param int $id 0 to create.
+     * @param bool $visible Hidden charts are seen only by people who manage the report.
      * @return int Chart id.
      */
-    public static function save(int $reportid, string $charttype, string $name, array $config, int $id = 0): int {
+    public static function save(int $reportid, string $charttype, string $name, array $config, int $id = 0,
+            bool $visible = true): int {
         global $DB, $USER;
         $now = time();
         $record = (object) [
@@ -119,6 +142,7 @@ class chart_definition {
             'charttype' => $charttype,
             'name' => $name,
             'config' => json_encode($config, JSON_UNESCAPED_UNICODE),
+            'visible' => $visible ? 1 : 0,
             'usermodified' => $USER->id,
             'timemodified' => $now,
         ];

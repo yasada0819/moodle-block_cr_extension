@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Add, edit or delete a chart of a report.
+ * Add, edit, show / hide or delete a chart of a report.
  *
  * New chart: choose the chart type first, then the settings form with the
  * report's columns as pull-downs. No AJAX.
@@ -38,6 +38,7 @@ $id = optional_param('id', 0, PARAM_INT);
 $delete = optional_param('delete', 0, PARAM_INT);
 $confirm = optional_param('confirm', 0, PARAM_BOOL);
 $charttype = optional_param('charttype', '', PARAM_ALPHA);
+$show = optional_param('show', -1, PARAM_INT);
 
 require_login();
 $report = access::require_manage_report($reportid);
@@ -58,6 +59,17 @@ $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
 $PAGE->set_title(get_string('editchart', 'block_cr_extension'));
 $PAGE->set_heading(format_string($course->fullname));
+
+// Show / hide from the management page (eye icon).
+if ($id && $show !== -1) {
+    require_sesskey();
+    $chart = chart_definition::get($id);
+    if (!$chart || (int) $chart->reportid !== $reportid) {
+        throw new moodle_exception('invalidrecord', 'error', $manageurl);
+    }
+    chart_definition::set_visible($id, (bool) $show);
+    redirect($manageurl);
+}
 
 // Delete.
 if ($delete) {
@@ -137,12 +149,12 @@ if ($form->is_cancelled()) {
     redirect($manageurl);
 }
 if ($data = $form->get_data()) {
-    chart_definition::save($reportid, $charttype, $data->name, $typeclass::form_to_config($data), $id);
+    chart_definition::save($reportid, $charttype, $data->name, $typeclass::form_to_config($data), $id, !empty($data->visible));
     redirect($manageurl, get_string('chartsaved', 'block_cr_extension'), null, \core\output\notification::NOTIFY_SUCCESS);
 }
 
 if ($chart) {
-    $form->set_data(['name' => $chart->name] + $typeclass::config_to_form($config));
+    $form->set_data(['name' => $chart->name, 'visible' => (int) $chart->visible] + $typeclass::config_to_form($config));
 }
 
 echo $OUTPUT->header();
