@@ -66,32 +66,46 @@ class report_copier {
     }
 
     /**
-     * Courses (other than the destination) with reports the user may manage.
+     * Courses (other than the destination) with reports the user may manage, for the pull-down.
+     *
+     * One query for the reports, one for the courses; the ordering and labels come from
+     * course_picker (same course in other years first, then the same category).
      *
      * @param int $destcourseid
      * @param int $userid
-     * @return array courseid => name, sorted by name
+     * @return array courseid => label, in display order
      */
     public static function source_courses(int $destcourseid, int $userid): array {
         global $DB;
-        $courseids = $DB->get_fieldset_sql(
-            'SELECT DISTINCT courseid FROM {block_configurable_reports} WHERE courseid <> ?', [$destcourseid]);
-
-        $options = [];
-        foreach ($courseids as $cid) {
-            $cid = (int) $cid;
-            if ($cid !== SITEID && !$DB->record_exists('course', ['id' => $cid])) {
-                continue;
+        $counts = [];
+        $reports = $DB->get_records_select('block_configurable_reports', 'courseid <> ?', [$destcourseid], '',
+            'id, courseid, ownerid');
+        foreach ($reports as $report) {
+            if (access::can_manage_report($report, $userid)) {
+                $counts[(int) $report->courseid] = ($counts[(int) $report->courseid] ?? 0) + 1;
             }
-            if (!self::source_reports($cid, $userid)) {
-                continue;
-            }
-            $options[$cid] = $cid === SITEID ? get_string('site') :
-                format_string($DB->get_field('course', 'fullname', ['id' => $cid]), true,
-                    ['context' => access::course_context($cid)]);
         }
-        \core_collator::asort($options);
-        return $options;
+        if (!$counts) {
+            return [];
+        }
+
+        $records = $DB->get_records_list('course', 'id', array_keys($counts), '', 'id, fullname, shortname, category');
+        $courses = [];
+        foreach ($records as $c) {
+            $context = access::course_context((int) $c->id);
+            $courses[] = (object) [
+                'id' => (int) $c->id,
+                'fullname' => (int) $c->id === SITEID ? get_string('site') :
+                    format_string($c->fullname, true, ['context' => $context]),
+                'shortname' => (int) $c->id === SITEID ? '' : format_string($c->shortname, true, ['context' => $context]),
+                'category' => (int) $c->category,
+                'reports' => $counts[(int) $c->id],
+            ];
+        }
+        $dest = $DB->get_record('course', ['id' => $destcourseid], 'id, fullname, shortname, category', MUST_EXIST);
+
+        return course_picker::options($courses, $dest, \core_course_category::make_categories_list(),
+            get_string('samecourse', 'block_cr_extension'), get_string('reportsn', 'block_cr_extension'));
     }
 
     /**
