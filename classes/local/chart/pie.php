@@ -39,9 +39,12 @@ class pie extends base {
      *
      * @param MoodleQuickForm $mform
      * @param array $columns
+     * @param \moodleform $form
+     * @param int $seriescount
      * @return void
      */
-    protected static function define_data_fields(MoodleQuickForm $mform, array $columns): void {
+    protected static function define_data_fields(MoodleQuickForm $mform, array $columns,
+            \moodleform $form, int $seriescount): void {
         $mform->addElement('header', 'dataheader', get_string('datasettings', 'block_cr_extension'));
         $mform->addElement('select', 'labelcol', get_string('labelcol', 'block_cr_extension'), $columns);
         $mform->addHelpButton('labelcol', 'labelcol', 'block_cr_extension');

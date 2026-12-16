@@ -22,15 +22,17 @@ use MoodleQuickForm;
 use stdClass;
 
 /**
- * Charts made of one label column and up to five value series (radar, bar,
- * line, combo).
+ * Charts made of one label column and any number of value series (radar,
+ * bar, line, combo).
  *
  * Each series is a column with an aggregation and an optional legend text.
  * A chart type can add one extra pull-down per series (line: which axis;
  * combo: bar or line).
  *
- * Series use flat field names (series1_column ...) instead of repeated groups:
- * array fields inside addGroup are not restored correctly when the form is reopened.
+ * Series rows use repeat_elements(), Moodle's own "add more" mechanism, so the
+ * form starts with the stored series plus one empty row and grows with the
+ * "Add series" button. (The pitfall with array fields was addGroup, which this
+ * does not use.) A series whose column is left empty is dropped on save.
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
@@ -38,8 +40,11 @@ use stdClass;
  */
 abstract class series_chart extends base {
 
-    /** @var int Number of series rows offered in the form. */
-    public const MAX_SERIES = 5;
+    /** @var int Series rows shown for a new chart. */
+    public const MIN_ROWS = 3;
+
+    /** @var int Rows added by the "Add series" button. */
+    public const ADD_ROWS = 2;
 
     /**
      * Extra per-series pull-down, or null.
@@ -61,13 +66,16 @@ abstract class series_chart extends base {
     }
 
     /**
-     * Label column, series rows and N/A handling.
+     * Label column, repeated series rows and N/A handling.
      *
      * @param MoodleQuickForm $mform
      * @param array $columns
+     * @param \moodleform $form
+     * @param int $seriescount
      * @return void
      */
-    protected static function define_data_fields(MoodleQuickForm $mform, array $columns): void {
+    protected static function define_data_fields(MoodleQuickForm $mform, array $columns,
+            \moodleform $form, int $seriescount): void {
         $mform->addElement('select', 'labelcol', get_string('labelcol', 'block_cr_extension'), $columns);
         $mform->addHelpButton('labelcol', 'labelcol', 'block_cr_extension');
 
@@ -75,20 +83,29 @@ abstract class series_chart extends base {
         foreach (aggregator::METHODS as $method) {
             $aggs[$method] = get_string('agg_' . $method, 'block_cr_extension');
         }
+        $elements = [
+            $mform->createElement('header', 'series_header', get_string('seriesn', 'block_cr_extension', '{no}')),
+            $mform->createElement('select', 'series_column', get_string('seriescol', 'block_cr_extension'), $columns),
+            $mform->createElement('select', 'series_agg', get_string('seriesagg', 'block_cr_extension'), $aggs),
+            $mform->createElement('text', 'series_label', get_string('serieslabel', 'block_cr_extension')),
+        ];
+        $options = [
+            'series_agg' => ['default' => 'none'],
+            'series_label' => ['type' => PARAM_TEXT],
+        ];
         $extra = static::series_extra();
-        for ($i = 1; $i <= self::MAX_SERIES; $i++) {
-            $mform->addElement('header', "series{$i}", get_string('seriesn', 'block_cr_extension', $i));
-            $mform->setExpanded("series{$i}", $i === 1);
-            $mform->addElement('select', "series{$i}_column", get_string('seriescol', 'block_cr_extension'), $columns);
-            $mform->addElement('select', "series{$i}_agg", get_string('seriesagg', 'block_cr_extension'), $aggs);
-            $mform->addElement('text', "series{$i}_label", get_string('serieslabel', 'block_cr_extension'));
-            $mform->setType("series{$i}_label", PARAM_TEXT);
-            if ($extra) {
-                $field = "series{$i}_{$extra['key']}";
-                $mform->addElement('select', $field, get_string($extra['string'], 'block_cr_extension'), $extra['options']);
-                $mform->setDefault($field, $extra['default']);
-            }
+        if ($extra) {
+            $elements[] = $mform->createElement('select', 'series_' . $extra['key'],
+                get_string($extra['string'], 'block_cr_extension'), $extra['options']);
+            $options['series_' . $extra['key']] = ['default' => $extra['default']];
         }
+
+        $repeats = $form->repeat_elements($elements, max(self::MIN_ROWS, $seriescount + 1), $options,
+            'series_repeats', 'series_add', self::ADD_ROWS, get_string('addseries', 'block_cr_extension'), true);
+        for ($i = 0; $i < $repeats; $i++) {
+            $mform->setExpanded("series_header[{$i}]");
+        }
+
         $mform->addElement('header', 'datasettings', get_string('datasettings', 'block_cr_extension'));
         $mform->addElement('advcheckbox', 'natozero', get_string('natozero', 'block_cr_extension'));
     }
@@ -100,11 +117,16 @@ abstract class series_chart extends base {
      * @return array
      */
     protected static function validate_fields(array $data): array {
-        return self::require_fields($data, ['labelcol', 'series1_column']);
+        $errors = self::require_fields($data, ['labelcol']);
+        $columns = array_filter((array) ($data['series_column'] ?? []), static fn($c) => (string) $c !== '');
+        if (!$columns) {
+            $errors['series_column[0]'] = get_string('required');
+        }
+        return $errors;
     }
 
     /**
-     * Stored series settings.
+     * Stored series settings, skipping rows without a column.
      *
      * @param stdClass $data
      * @return array
@@ -112,18 +134,19 @@ abstract class series_chart extends base {
     protected static function data_from_form(stdClass $data): array {
         $extra = static::series_extra();
         $series = [];
-        for ($i = 1; $i <= self::MAX_SERIES; $i++) {
-            $column = (string) ($data->{"series{$i}_column"} ?? '');
+        foreach ((array) ($data->series_column ?? []) as $i => $column) {
+            $column = (string) $column;
             if ($column === '') {
                 continue;
             }
+            $agg = (string) ($data->series_agg[$i] ?? 'none');
             $item = [
                 'column' => $column,
-                'agg' => (string) ($data->{"series{$i}_agg"} ?? 'none'),
-                'label' => (string) ($data->{"series{$i}_label"} ?? ''),
+                'agg' => in_array($agg, aggregator::METHODS, true) ? $agg : 'none',
+                'label' => (string) ($data->series_label[$i] ?? ''),
             ];
             if ($extra) {
-                $value = (string) ($data->{"series{$i}_{$extra['key']}"} ?? $extra['default']);
+                $value = (string) ($data->{'series_' . $extra['key']}[$i] ?? $extra['default']);
                 $item[$extra['key']] = isset($extra['options'][$value]) ? $value : $extra['default'];
             }
             $series[] = $item;
@@ -136,21 +159,21 @@ abstract class series_chart extends base {
     }
 
     /**
-     * Form defaults, with the series spread over the flat fields.
+     * Form defaults, with the series spread over the repeated fields.
      *
      * @param array $config
      * @return array
      */
     public static function config_to_form(array $config): array {
         $form = parent::config_to_form($config);
+        unset($form['series']);
         $extra = static::series_extra();
         foreach (array_values($config['series'] ?? []) as $i => $s) {
-            $n = $i + 1;
-            $form["series{$n}_column"] = $s['column'] ?? '';
-            $form["series{$n}_agg"] = $s['agg'] ?? 'none';
-            $form["series{$n}_label"] = $s['label'] ?? '';
+            $form['series_column'][$i] = $s['column'] ?? '';
+            $form['series_agg'][$i] = $s['agg'] ?? 'none';
+            $form['series_label'][$i] = $s['label'] ?? '';
             if ($extra) {
-                $form["series{$n}_{$extra['key']}"] = $s[$extra['key']] ?? $extra['default'];
+                $form['series_' . $extra['key']][$i] = $s[$extra['key']] ?? $extra['default'];
             }
         }
         return $form;

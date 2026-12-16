@@ -95,7 +95,9 @@ foreach ($reports as $report) {
 
     $add = new moodle_url('/blocks/cr_extension/edit.php', ['reportid' => $report->id, 'courseid' => $course->id]);
     $view = new moodle_url('/blocks/cr_extension/view.php', ['id' => $report->id, 'courseid' => $course->id]);
+    $settings = new moodle_url('/blocks/cr_extension/report_settings.php', ['reportid' => $report->id, 'courseid' => $course->id]);
     $actions = html_writer::link($add, get_string('addchart', 'block_cr_extension'), ['class' => 'btn btn-secondary btn-sm me-1']) .
+        html_writer::link($settings, get_string('displaysettings', 'block_cr_extension'), ['class' => 'btn btn-secondary btn-sm me-1']) .
         html_writer::link($view, get_string('view'), ['class' => 'btn btn-secondary btn-sm']);
 
     $table->data[] = [format_string($report->name), $charts, $actions];

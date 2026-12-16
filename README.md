@@ -12,9 +12,10 @@ Status: alpha. Chart types: bar, line, bar and line, pie / doughnut, scatter / b
 | `manage.php?courseid=` | Reports you may manage (as in Configurable Reports) and their charts: add, edit, delete. |
 | `edit.php?reportid=` | Choose a chart type, then set it up with the report's columns as pull-downs. |
 | `copy.php?courseid=` | Copy reports (and their charts) from another course into this course. The destination is always this course; you choose the source course, then the reports. Needs `managereports` here. |
-| `view.php?id=` | Charts, rows (paged) and download (Moodle dataformats). Takes the place of viewreport.php; viewreport.php keeps working. |
+| `report_settings.php?reportid=` | Display settings per report: all charts on one page or one at a time (tabs), and whether to show the table. |
+| `view.php?id=` | Charts (each can be saved as PNG / JPEG in the browser) and rows (paged). No data download: Configurable Reports already offers it. Takes the place of viewreport.php; viewreport.php keeps working. |
 
-Chart definitions are stored per report in `block_cr_extension_chart`, so the block, the view page and later the dashboard share them.
+Chart definitions are stored per report in `block_cr_extension_chart`, so the block, the view page and later the dashboard share them. Display settings are in `block_cr_extension_report`.
 
 ## How it works
 
@@ -29,7 +30,7 @@ block settings ──▶ data_provider ──▶ chart builder ──▶ Chart.j
 - `classes/local/data_provider.php` — the single entry point for reading report results. Charts, downloads, the dashboard and AI consultation are meant to share it, so the permission check lives in one place.
 - `classes/local/aggregator.php` — `aggregate()` / `percentile()` shared by every chart type (previously copied into each plot plugin of `block_configurablereports_extension`).
 - `classes/local/chart/base.php` — what every chart type shares: form wiring, legend and height, stored settings ↔ form.
-- `classes/local/chart/series_chart.php` — label column + up to five series with aggregation (bar, line, combo, radar). A type can add one pull-down per series (line: axis; combo: bar or line).
+- `classes/local/chart/series_chart.php` — label column + any number of series with aggregation (bar, line, combo, radar), added with an "Add series" button. A type can add one pull-down per series (line: axis; combo: bar or line).
 - `classes/local/chart/{bar,line,combo,pie,scatter,radar}.php` — the type-specific fields and the Chart.js config.
 - `classes/local/sql_columns.php` — column names from the SELECT clause, used when a report returns no rows so the pull-downs are never empty.
 - `classes/local/access.php` — chart management follows Configurable Reports' `managereports` / `manageownreports`; no capability of its own.

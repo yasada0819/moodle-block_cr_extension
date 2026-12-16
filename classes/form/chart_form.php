@@ -23,7 +23,8 @@ require_once($CFG->libdir . '/formslib.php');
 /**
  * Chart settings form. The chart type class adds its own fields.
  *
- * Custom data: reportid, courseid, id, charttype, columns (name => label, with '' => choose).
+ * Custom data: reportid, courseid, id, charttype, columns (name => label, with '' => choose),
+ * seriescount (series already stored, to size the repeated series rows).
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
@@ -60,7 +61,7 @@ class chart_form extends \moodleform {
         $mform->addRule('name', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
 
         $class = $this->type_class();
-        $class::define_form($mform, $this->_customdata['columns']);
+        $class::define_form($mform, $this->_customdata['columns'], $this, (int) ($this->_customdata['seriescount'] ?? 0));
 
         $this->add_action_buttons();
     }

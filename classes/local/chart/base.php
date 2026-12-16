@@ -64,9 +64,12 @@ abstract class base {
      *
      * @param MoodleQuickForm $mform
      * @param array $columns column name => label, with '' => choose.
+     * @param \moodleform $form The form, for repeat_elements().
+     * @param int $seriescount Series already stored.
      * @return void
      */
-    abstract protected static function define_data_fields(MoodleQuickForm $mform, array $columns): void;
+    abstract protected static function define_data_fields(MoodleQuickForm $mform, array $columns,
+            \moodleform $form, int $seriescount): void;
 
     /**
      * Settings for the data fields, from submitted form data.
@@ -118,10 +121,13 @@ abstract class base {
      *
      * @param MoodleQuickForm $mform
      * @param array $columns
+     * @param \moodleform $form
+     * @param int $seriescount Series already stored.
      * @return void
      */
-    final public static function define_form(MoodleQuickForm $mform, array $columns): void {
-        static::define_data_fields($mform, $columns);
+    final public static function define_form(MoodleQuickForm $mform, array $columns, \moodleform $form,
+            int $seriescount = 0): void {
+        static::define_data_fields($mform, $columns, $form, $seriescount);
 
         $mform->addElement('header', 'displayheader', get_string('display', 'block_cr_extension'));
         static::define_option_fields($mform);

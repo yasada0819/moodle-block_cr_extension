@@ -37,9 +37,12 @@ class scatter extends base {
      *
      * @param MoodleQuickForm $mform
      * @param array $columns
+     * @param \moodleform $form
+     * @param int $seriescount
      * @return void
      */
-    protected static function define_data_fields(MoodleQuickForm $mform, array $columns): void {
+    protected static function define_data_fields(MoodleQuickForm $mform, array $columns,
+            \moodleform $form, int $seriescount): void {
         $optional = ['' => get_string('nocolumn', 'block_cr_extension')] + array_diff_key($columns, ['' => true]);
         $mform->addElement('header', 'dataheader', get_string('datasettings', 'block_cr_extension'));
         $mform->addElement('select', 'xcol', get_string('xcol', 'block_cr_extension'), $columns);

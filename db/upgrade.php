@@ -53,5 +53,21 @@ function xmldb_block_cr_extension_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026121501, 'cr_extension');
     }
 
+    if ($oldversion < 2026121602) {
+        // Display settings per report: one chart at a time or all, and whether to show the table.
+        $table = new xmldb_table('block_cr_extension_report');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('reportid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('viewmode', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'all');
+        $table->add_field('showtable', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('reportid', XMLDB_KEY_FOREIGN_UNIQUE, ['reportid'], 'block_configurable_reports', ['id']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+        upgrade_block_savepoint(true, 2026121602, 'cr_extension');
+    }
+
     return true;
 }
