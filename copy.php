@@ -84,9 +84,11 @@ if (!$courses) {
     die;
 }
 
-// Step 1: source course.
-echo $OUTPUT->single_select($url, 'fromcourseid', $courses, isset($courses[$fromcourseid]) ? $fromcourseid : '',
-    ['' => 'choosedots'], null, ['label' => get_string('sourcecourse', 'block_cr_extension')]);
+// Step 1: source course, in a pull-down you can type into (same course in other years first).
+$picker = new \block_cr_extension\form\source_course_form($url, ['courseid' => (int) $course->id, 'courses' => $courses],
+    'get');
+$picker->set_data(['fromcourseid' => isset($courses[$fromcourseid]) ? $fromcourseid : 0]);
+$picker->display();
 
 // Step 2: reports of that course.
 if (isset($courses[$fromcourseid])) {
