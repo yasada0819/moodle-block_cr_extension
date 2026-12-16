@@ -49,7 +49,8 @@ abstract class series_chart extends base {
     /**
      * Extra per-series pull-down, or null.
      *
-     * @return array|null ['key' => setting name, 'string' => lang key, 'options' => value => label, 'default' => value]
+     * @return array|null ['key' => setting name, 'string' => lang key, 'options' => value => label, 'default' => value].
+     *         The default must be the first option: the form has no other way to set it (see define_data_fields()).
      */
     protected static function series_extra(): ?array {
         return null;
@@ -89,15 +90,17 @@ abstract class series_chart extends base {
             $mform->createElement('select', 'series_agg', get_string('seriesagg', 'block_cr_extension'), $aggs),
             $mform->createElement('text', 'series_label', get_string('serieslabel', 'block_cr_extension')),
         ];
+        // No 'default' for the pull-downs: repeat_elements() registers it under the literal key
+        // "series_agg[0]", which QuickForm finds before the nested array that set_data() stores,
+        // so every reopened chart would show the default instead of its saved value. The first
+        // option of each pull-down is already the default ('none', and the extra's first option).
         $options = [
-            'series_agg' => ['default' => 'none'],
             'series_label' => ['type' => PARAM_TEXT],
         ];
         $extra = static::series_extra();
         if ($extra) {
             $elements[] = $mform->createElement('select', 'series_' . $extra['key'],
                 get_string($extra['string'], 'block_cr_extension'), $extra['options']);
-            $options['series_' . $extra['key']] = ['default' => $extra['default']];
         }
 
         $repeats = $form->repeat_elements($elements, max(self::MIN_ROWS, $seriescount + 1), $options,
