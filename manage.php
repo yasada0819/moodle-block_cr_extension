@@ -51,6 +51,20 @@ $PAGE->set_pagelayout('incourse');
 $PAGE->set_title(get_string('managecharts', 'block_cr_extension'));
 $PAGE->set_heading(format_string($course->fullname));
 
+/**
+ * Moodle's usual eye: shown -> "hide" icon, hidden -> "show" icon. The target page toggles with sesskey.
+ *
+ * @param moodle_url $url Page that takes show=0|1.
+ * @param bool $visible
+ * @return string
+ */
+function block_cr_extension_eye(moodle_url $url, bool $visible): string {
+    global $OUTPUT;
+    $url = new moodle_url($url, ['show' => $visible ? 0 : 1, 'sesskey' => sesskey()]);
+    $icon = $visible ? new pix_icon('t/hide', get_string('hide')) : new pix_icon('t/show', get_string('show'));
+    return $OUTPUT->action_icon($url, $icon);
+}
+
 $reports = array_filter(cr_get_my_reports((int) $course->id, (int) $USER->id, false),
     static fn($r) => $r->type === 'sql');
 
@@ -78,6 +92,8 @@ if ($dashboards) {
             $dash->visible ? [] : ['class' => 'dimmed_text']);
         $items[] = $name . ' ' .
             $OUTPUT->action_icon($view, new pix_icon('t/preview', get_string('viewdashboard', 'block_cr_extension'))) .
+            block_cr_extension_eye(new moodle_url('/blocks/cr_extension/dashboard_edit.php',
+                ['courseid' => $course->id, 'id' => $dash->id]), (bool) $dash->visible) .
             $OUTPUT->action_icon($edit, new pix_icon('t/edit', get_string('edit'))) .
             $OUTPUT->action_icon($del, new pix_icon('t/delete', get_string('delete')));
     }
@@ -114,8 +130,12 @@ foreach ($reports as $report) {
             ['reportid' => $report->id, 'delete' => $chart->id, 'courseid' => $course->id]);
         $viewchart = new moodle_url('/blocks/cr_extension/view.php',
             ['id' => $report->id, 'courseid' => $course->id, 'chartid' => $chart->id]);
-        $items[] = format_string($chart->name) . ' (' . get_string('chart_' . $chart->charttype, 'block_cr_extension') . ') ' .
+        $chartname = html_writer::span(format_string($chart->name) . ' (' .
+            get_string('chart_' . $chart->charttype, 'block_cr_extension') . ')', $chart->visible ? '' : 'dimmed_text');
+        $items[] = $chartname . ' ' .
             $OUTPUT->action_icon($viewchart, new pix_icon('t/preview', get_string('viewchart', 'block_cr_extension'))) .
+            block_cr_extension_eye(new moodle_url('/blocks/cr_extension/edit.php',
+                ['reportid' => $report->id, 'id' => $chart->id, 'courseid' => $course->id]), (bool) $chart->visible) .
             $OUTPUT->action_icon($edit, new pix_icon('t/edit', get_string('edit'))) .
             $OUTPUT->action_icon($delete, new pix_icon('t/delete', get_string('delete')));
     }

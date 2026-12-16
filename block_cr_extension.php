@@ -157,7 +157,7 @@ class block_cr_extension extends block_base {
 
         // Reports this user may view here, keeping only those with charts.
         $reports = data_provider::get_available_reports($courseid, (int) $USER->id);
-        $counts = chart_definition::count_by_report(array_keys($reports));
+        $counts = chart_definition::count_by_report(array_keys($reports), $canmanage);
         $items = [];
         foreach ($reports as $reportid => $name) {
             if (!empty($counts[$reportid])) {
@@ -210,11 +210,18 @@ class block_cr_extension extends block_base {
      * @return void
      */
     protected function content_chart(int $courseid, int $chartid): void {
-        global $USER;
+        global $DB, $USER;
         $chart = chart_definition::get($chartid);
         if (!$chart) {
             $this->editor_message(get_string('blocknotarget', 'block_cr_extension'));
             return;
+        }
+        // A hidden chart is seen only by people who manage its report.
+        if (!$chart->visible) {
+            $report = $DB->get_record('block_configurable_reports', ['id' => $chart->reportid]);
+            if (!$report || !access::can_manage_report($report, (int) $USER->id)) {
+                return;
+            }
         }
         try {
             // The permission check of the chart's report, for this viewer and this course.

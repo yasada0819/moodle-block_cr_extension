@@ -151,7 +151,8 @@ class report_copier {
         $transaction = $DB->start_delegated_transaction();
         $newid = $DB->insert_record('block_configurable_reports', $new);
         foreach (chart_definition::get_for_report($reportid) as $chart) {
-            chart_definition::save($newid, $chart->charttype, $chart->name, chart_definition::config($chart));
+            chart_definition::save($newid, $chart->charttype, $chart->name, chart_definition::config($chart), 0,
+                !empty($chart->visible));
         }
         report_settings::copy($reportid, $newid);
         $transaction->allow_commit();

@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Add, edit or delete a dashboard of a course.
+ * Add, edit, show / hide or delete a dashboard of a course.
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
@@ -34,6 +34,7 @@ $courseid = required_param('courseid', PARAM_INT);
 $id = optional_param('id', 0, PARAM_INT);
 $delete = optional_param('delete', 0, PARAM_INT);
 $confirm = optional_param('confirm', 0, PARAM_BOOL);
+$show = optional_param('show', -1, PARAM_INT);
 
 $course = get_course($courseid);
 if ((int) $course->id === SITEID) {
@@ -63,6 +64,13 @@ if ($loadid) {
     }
 }
 
+// Show / hide from the management page (eye icon).
+if ($dash && $show !== -1) {
+    require_sesskey();
+    $DB->set_field(dashboard::TABLE, 'visible', $show ? 1 : 0, ['id' => $dash->id]);
+    redirect($manageurl);
+}
+
 // Delete.
 if ($delete) {
     if ($confirm && confirm_sesskey()) {
@@ -85,7 +93,8 @@ $reports = [];
 foreach (data_provider::get_available_reports((int) $course->id, (int) $USER->id) as $reportid => $reportname) {
     $reports[] = ['id' => (int) $reportid, 'label' => $reportname];
     foreach (chart_definition::get_for_report((int) $reportid) as $chart) {
-        $charts[] = ['id' => (int) $chart->id, 'label' => $reportname . ' — ' . format_string($chart->name)];
+        $charts[] = ['id' => (int) $chart->id, 'label' => $reportname . ' — ' . format_string($chart->name) .
+            ($chart->visible ? '' : ' ' . get_string('hiddensuffix', 'block_cr_extension'))];
     }
 }
 // Keep what the layout already uses selectable, even if the editor cannot see it.
