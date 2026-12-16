@@ -16,13 +16,19 @@
 
 use block_cr_extension\local\access;
 use block_cr_extension\local\chart_definition;
+use block_cr_extension\local\dashboard;
+use block_cr_extension\local\dashboard_view;
 use block_cr_extension\local\data_provider;
 
 /**
- * Block listing the reports of this course that have charts.
+ * Configurable Reports chart extension block.
  *
- * Works like the Configurable Reports block: no settings, a list of links to
- * the view page, and a link to the management page for report managers.
+ * Three display modes (block settings):
+ * - list (default): the reports of this course that have charts, and its dashboards;
+ * - dashboard: one dashboard of this course, filled report by report like the dashboard page;
+ * - chart: one chart, drawn in the block.
+ *
+ * Viewers who may not see the content get an empty block, which Moodle hides.
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
@@ -40,6 +46,17 @@ class block_cr_extension extends block_base {
     }
 
     /**
+     * Use the configured title.
+     *
+     * @return void
+     */
+    public function specialization() {
+        if (!empty($this->config->title)) {
+            $this->title = format_string($this->config->title, true, ['context' => $this->context]);
+        }
+    }
+
+    /**
      * Pages the block can be added to.
      *
      * @return array
@@ -49,12 +66,12 @@ class block_cr_extension extends block_base {
     }
 
     /**
-     * One list per page is enough.
+     * Several blocks per page (e.g. one per chart).
      *
      * @return bool
      */
     public function instance_allow_multiple() {
-        return false;
+        return true;
     }
 
     /**
@@ -72,8 +89,6 @@ class block_cr_extension extends block_base {
      * @return stdClass
      */
     public function get_content() {
-        global $USER;
-
         if ($this->content !== null) {
             return $this->content;
         }
@@ -82,6 +97,54 @@ class block_cr_extension extends block_base {
         $this->content->footer = '';
 
         $courseid = (int) $this->page->course->id;
+        switch ($this->config->displaymode ?? 'list') {
+            case 'dashboard':
+                $this->content_dashboard($courseid, (int) ($this->config->dashboardid ?? 0));
+                break;
+            case 'chart':
+                $this->content_chart($courseid, (int) ($this->config->chartid ?? 0));
+                break;
+            default:
+                $this->content_list($courseid);
+        }
+        return $this->content;
+    }
+
+    /**
+     * Message for people editing the page; nothing for others.
+     *
+     * @param string $message
+     * @return void
+     */
+    protected function editor_message(string $message): void {
+        global $OUTPUT;
+        if ($this->page->user_is_editing()) {
+            $this->content->text = $OUTPUT->notification($message, 'info', false);
+        }
+    }
+
+    /**
+     * List of reports with charts, and dashboards.
+     *
+     * @param int $courseid
+     * @return void
+     */
+    protected function content_list(int $courseid): void {
+        global $USER;
+        $context = access::course_context($courseid);
+        $canmanage = access::can_manage_any($context);
+        $text = '';
+
+        $dashboards = [];
+        foreach (dashboard::get_for_course($courseid, $canmanage) as $dash) {
+            $url = new moodle_url('/blocks/cr_extension/dashboard.php', ['id' => $dash->id]);
+            $dashboards[] = html_writer::link($url, format_string($dash->name, true, ['context' => $context]),
+                $dash->visible ? [] : ['class' => 'dimmed_text']);
+        }
+        if ($dashboards) {
+            $text .= html_writer::tag('h6', get_string('dashboards', 'block_cr_extension'), ['class' => 'mb-1']) .
+                html_writer::alist($dashboards, ['class' => 'list-unstyled mb-2']);
+        }
 
         // Reports this user may view here, keeping only those with charts.
         $reports = data_provider::get_available_reports($courseid, (int) $USER->id);
@@ -94,16 +157,73 @@ class block_cr_extension extends block_base {
             }
         }
         if ($items) {
-            $this->content->text = html_writer::alist($items, ['class' => 'list-unstyled mb-0']);
+            $text .= ($dashboards ? html_writer::tag('h6', get_string('reports', 'block_cr_extension'), ['class' => 'mb-1']) : '') .
+                html_writer::alist($items, ['class' => 'list-unstyled mb-0']);
         }
+        $this->content->text = $text;
 
-        if (access::can_manage_any(access::course_context($courseid))) {
+        if ($canmanage) {
             $url = new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => $courseid]);
             $this->content->footer = html_writer::link($url, get_string('managecharts', 'block_cr_extension'));
-            if (!$items) {
+            if ($text === '') {
                 $this->content->text = html_writer::span(get_string('nochartsyet', 'block_cr_extension'), 'text-muted');
             }
         }
-        return $this->content;
+    }
+
+    /**
+     * One dashboard of this course, embedded.
+     *
+     * @param int $courseid
+     * @param int $dashboardid
+     * @return void
+     */
+    protected function content_dashboard(int $courseid, int $dashboardid): void {
+        $dash = dashboard::get($dashboardid);
+        // Only a dashboard of the page's course, so a block cannot show another course's dashboard.
+        if (!$dash || (int) $dash->courseid !== $courseid) {
+            $this->editor_message(get_string('blocknotarget', 'block_cr_extension'));
+            return;
+        }
+        if (!dashboard::can_view($dash)) {
+            return;
+        }
+        $this->content->text = dashboard_view::skeleton($dash);
+        $this->content->footer = html_writer::link(new moodle_url('/blocks/cr_extension/dashboard.php', ['id' => $dash->id]),
+            get_string('opendashboard', 'block_cr_extension'));
+    }
+
+    /**
+     * One chart, drawn in the block.
+     *
+     * @param int $courseid
+     * @param int $chartid
+     * @return void
+     */
+    protected function content_chart(int $courseid, int $chartid): void {
+        global $USER;
+        $chart = chart_definition::get($chartid);
+        if (!$chart) {
+            $this->editor_message(get_string('blocknotarget', 'block_cr_extension'));
+            return;
+        }
+        try {
+            // The permission check of the chart's report, for this viewer and this course.
+            $data = data_provider::get_dataset((int) $chart->reportid, $courseid, (int) $USER->id);
+            if ($data->is_empty()) {
+                $this->content->text = html_writer::div(get_string('nodata', 'block_cr_extension'), 'text-muted small');
+            } else {
+                $this->content->text = chart_definition::render($chart, $data);
+                $this->page->requires->js_call_amd('block_cr_extension/chartrenderer', 'initAll');
+            }
+        } catch (moodle_exception $e) {
+            if ($e->errorcode !== 'reportnotavailable') {
+                $this->editor_message($e->getMessage());
+            }
+            return;
+        }
+        $this->content->footer = html_writer::link(new moodle_url('/blocks/cr_extension/view.php',
+            ['id' => $chart->reportid, 'courseid' => $courseid, 'chartid' => $chart->id]),
+            get_string('openreport', 'block_cr_extension'));
     }
 }

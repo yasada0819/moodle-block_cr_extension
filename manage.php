@@ -65,6 +65,32 @@ if (\block_cr_extension\local\report_copier::can_copy_into((int) $course->id)) {
 }
 echo html_writer::tag('p', implode(' | ', $links));
 
+// Dashboards of this course.
+echo $OUTPUT->heading(get_string('dashboards', 'block_cr_extension'), 3);
+$dashboards = \block_cr_extension\local\dashboard::get_for_course((int) $course->id, true);
+if ($dashboards) {
+    $items = [];
+    foreach ($dashboards as $dash) {
+        $view = new moodle_url('/blocks/cr_extension/dashboard.php', ['id' => $dash->id]);
+        $edit = new moodle_url('/blocks/cr_extension/dashboard_edit.php', ['courseid' => $course->id, 'id' => $dash->id]);
+        $del = new moodle_url('/blocks/cr_extension/dashboard_edit.php', ['courseid' => $course->id, 'delete' => $dash->id]);
+        $name = html_writer::link($view, format_string($dash->name, true, ['context' => $context]),
+            $dash->visible ? [] : ['class' => 'dimmed_text']);
+        $items[] = $name . ' ' .
+            $OUTPUT->action_icon($view, new pix_icon('t/preview', get_string('viewdashboard', 'block_cr_extension'))) .
+            $OUTPUT->action_icon($edit, new pix_icon('t/edit', get_string('edit'))) .
+            $OUTPUT->action_icon($del, new pix_icon('t/delete', get_string('delete')));
+    }
+    echo html_writer::alist($items, ['class' => 'list-unstyled']);
+} else {
+    echo html_writer::tag('p', get_string('nodashboards', 'block_cr_extension'), ['class' => 'text-muted']);
+}
+echo html_writer::tag('p', html_writer::link(
+    new moodle_url('/blocks/cr_extension/dashboard_edit.php', ['courseid' => $course->id]),
+    get_string('adddashboard', 'block_cr_extension'), ['class' => 'btn btn-secondary btn-sm']));
+
+echo $OUTPUT->heading(get_string('reportsandcharts', 'block_cr_extension'), 3);
+
 if (!$reports) {
     echo $OUTPUT->notification(get_string('noreports', 'block_cr_extension'), 'info', false);
     echo $OUTPUT->footer();

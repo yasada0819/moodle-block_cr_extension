@@ -8,14 +8,16 @@ Status: alpha. Chart types: bar, line, bar and line, pivot, pie / doughnut, scat
 
 | Page | What it does |
 |---|---|
-| Block | Lists the reports of this course that have charts and that you may view. Managers also get a link to the management page. No settings. |
+| Block | Three modes (block settings): a list of the dashboards and the reports with charts of this course; one dashboard, embedded; or one chart. Viewers who may not see the content get an empty (hidden) block. |
 | `manage.php?courseid=` | Reports you may manage (as in Configurable Reports) and their charts: view, edit, delete each chart; add a chart, view all charts, display settings. |
 | `edit.php?reportid=` | Choose a chart type, then set it up with the report's columns as pull-downs. |
 | `copy.php?courseid=` | Copy reports (and their charts) from another course into this course. The destination is always this course; you choose the source course, then the reports. Needs `managereports` here. |
+| `dashboard.php?id=` | A dashboard: rows of cells, each one chart or the first rows of a report. Filled by `dashboard.js` one report at a time (cells of the same report share one SQL run); cells whose report the viewer may not see are left out. No persistent cache. |
+| `dashboard_edit.php?courseid=` | Add / edit / delete a dashboard, with an inline layout editor (`dashboardbuilder.js`). |
 | `report_settings.php?reportid=` | Display settings per report (for now: whether to show the table). |
 | `view.php?id=[&chartid=]` | All charts, or one chart when `chartid` is given (each chart has its own URL); tabs switch between them. Each chart can be saved as PNG / JPEG in the browser. Rows are paged, and shown only if the display settings say so. No data download: Configurable Reports already offers it. Takes the place of viewreport.php; viewreport.php keeps working. |
 
-Chart definitions are stored per report in `block_cr_extension_chart`, so the block, the view page and later the dashboard share them. Display settings are in `block_cr_extension_report`.
+Chart definitions are stored per report in `block_cr_extension_chart`, so the block, the view page and later the dashboard share them. Display settings are in `block_cr_extension_report`, dashboards in `block_cr_extension_dash` (taken over from block_cr_dashboard).
 
 ## How it works
 
