@@ -32,6 +32,11 @@ use block_cr_extension\local\legacy_migrator;
 require(__DIR__ . '/../../config.php');
 
 $courseid = required_param('courseid', PARAM_INT);
+
+// Switched off in Site administration once every legacy chart is migrated.
+if (get_config('block_cr_extension', 'showmigrate') === '0') {
+    throw new moodle_exception('migratedisabled', 'block_cr_extension');
+}
 $course = get_course($courseid);
 if ((int) $course->id === SITEID) {
     require_login();
