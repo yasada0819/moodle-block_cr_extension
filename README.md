@@ -2,7 +2,7 @@
 
 Charts for [Configurable Reports](https://github.com/jleyva/moodle-block_configurablereports) SQL reports, drawn **outside** Configurable Reports. No file of `block_configurable_reports` is modified.
 
-Status: alpha. Chart types: bar, line, bar and line, pie / doughnut, scatter / bubble, radar.
+Status: alpha. Chart types: bar, line, bar and line, pivot, pie / doughnut, scatter / bubble, radar. Any chart can be split into tiles (one small chart per value of a column).
 
 ## Pages
 
@@ -31,7 +31,8 @@ block settings ──▶ data_provider ──▶ chart builder ──▶ Chart.j
 - `classes/local/aggregator.php` — `aggregate()` / `percentile()` shared by every chart type (previously copied into each plot plugin of `block_configurablereports_extension`).
 - `classes/local/chart/base.php` — what every chart type shares: form wiring, legend and height, stored settings ↔ form.
 - `classes/local/chart/series_chart.php` — label column + any number of series with aggregation (bar, line, combo, radar), added with an "Add series" button. A type can add one pull-down per series (line: axis; combo: bar or line).
-- `classes/local/chart/{bar,line,combo,pie,scatter,radar}.php` — the type-specific fields and the Chart.js config.
+- `classes/local/chart/{bar,line,combo,pivot,pie,scatter,radar}.php` — the type-specific fields and the Chart.js config.
+- `classes/local/chart/tiler.php` — tiles for every chart type: splits the rows by a column and, with "same scale", gives all tiles one value range (suggestedMin / suggestedMax, stacked totals counted). A tiled chart is saved as one image of the whole grid.
 - `classes/local/sql_columns.php` — column names from the SELECT clause, used when a report returns no rows so the pull-downs are never empty.
 - `classes/local/access.php` — chart management follows Configurable Reports' `managereports` / `manageownreports`; no capability of its own.
 
