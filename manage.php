@@ -73,6 +73,8 @@ echo $OUTPUT->heading(get_string('managecharts', 'block_cr_extension'));
 
 $crmanage = new moodle_url('/blocks/configurable_reports/managereport.php', ['courseid' => $course->id]);
 $links = [html_writer::link($crmanage, get_string('managereportsincr', 'block_cr_extension'))];
+$links[] = html_writer::link(new moodle_url('/blocks/cr_extension/migrate.php', ['courseid' => $course->id]),
+    get_string('migrate', 'block_cr_extension'));
 if (\block_cr_extension\local\report_copier::can_copy_into((int) $course->id)) {
     $links[] = html_writer::link(new moodle_url('/blocks/cr_extension/copy.php', ['courseid' => $course->id]),
         get_string('copyreports', 'block_cr_extension'));
