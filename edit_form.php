@@ -52,8 +52,10 @@ class block_cr_extension_edit_form extends block_edit_form {
         ]);
         $mform->setDefault('config_displaymode', 'list');
 
+        // Hidden dashboards only for people who manage reports: anyone may configure a block on their own /my.
+        $canmanage = \block_cr_extension\local\access::can_manage_any(\block_cr_extension\local\access::course_context($courseid));
         $dashboards = [0 => get_string('choosedots')];
-        foreach (dashboard::get_for_course($courseid, true) as $dash) {
+        foreach (dashboard::get_for_course($courseid, $canmanage) as $dash) {
             $dashboards[$dash->id] = format_string($dash->name);
         }
         $mform->addElement('select', 'config_dashboardid', get_string('dashboard', 'block_cr_extension'), $dashboards);
