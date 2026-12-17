@@ -34,7 +34,7 @@ require_once($CFG->dirroot . '/blocks/configurable_reports/locallib.php');
 $courseid = optional_param('courseid', SITEID, PARAM_INT);
 $course = get_course($courseid);
 
-if ((int) $course->id === SITEID) {
+if ((int) $course->id === (int) SITEID) {
     require_login();
 } else {
     require_login($course);

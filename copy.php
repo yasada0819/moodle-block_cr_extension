@@ -35,7 +35,7 @@ $courseid = required_param('courseid', PARAM_INT);
 $fromcourseid = optional_param('fromcourseid', 0, PARAM_INT);
 
 $course = get_course($courseid);
-if ((int) $course->id === SITEID) {
+if ((int) $course->id === (int) SITEID) {
     require_login();
 } else {
     require_login($course);

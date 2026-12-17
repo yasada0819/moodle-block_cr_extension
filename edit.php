@@ -48,7 +48,7 @@ if (empty($report->global)) {
     $courseid = (int) $report->courseid;
 }
 $course = get_course($courseid);
-if ((int) $course->id !== SITEID) {
+if ((int) $course->id !== (int) SITEID) {
     require_login($course);
 }
 $context = access::course_context((int) $course->id);

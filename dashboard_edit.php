@@ -37,7 +37,7 @@ $confirm = optional_param('confirm', 0, PARAM_BOOL);
 $show = optional_param('show', -1, PARAM_INT);
 
 $course = get_course($courseid);
-if ((int) $course->id === SITEID) {
+if ((int) $course->id === (int) SITEID) {
     require_login();
 } else {
     require_login($course);
@@ -66,7 +66,7 @@ if ($loadid) {
 // Show / hide from the management page (eye icon).
 if ($dash && $show !== -1) {
     require_sesskey();
-    $DB->set_field(dashboard::TABLE, 'visible', $show ? 1 : 0, ['id' => $dash->id]);
+    dashboard::set_visible((int) $dash->id, (bool) $show);
     redirect($manageurl);
 }
 

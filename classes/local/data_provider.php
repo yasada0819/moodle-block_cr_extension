@@ -70,11 +70,11 @@ class data_provider {
     protected static function resolve_scope(\stdClass $report, int $courseid): ?array {
         if (!empty($report->global)) {
             $report->courseid = $courseid;
-        } else if ((int) $report->courseid !== $courseid && (int) $report->courseid !== SITEID) {
+        } else if ((int) $report->courseid !== $courseid && (int) $report->courseid !== (int) SITEID) {
             return null;
         }
 
-        if ((int) $report->courseid === SITEID) {
+        if ((int) $report->courseid === (int) SITEID) {
             return [$report, context_system::instance()];
         }
         $context = context_course::instance($report->courseid, IGNORE_MISSING);

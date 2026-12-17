@@ -35,7 +35,7 @@ if (!$dash) {
     throw new moodle_exception('invalidrecord', 'error');
 }
 $course = get_course((int) $dash->courseid);
-if ((int) $course->id === SITEID) {
+if ((int) $course->id === (int) SITEID) {
     require_login();
 } else {
     require_login($course);

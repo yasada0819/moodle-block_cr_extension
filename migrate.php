@@ -38,7 +38,7 @@ if (get_config('block_cr_extension', 'showmigrate') === '0') {
     throw new moodle_exception('migratedisabled', 'block_cr_extension');
 }
 $course = get_course($courseid);
-if ((int) $course->id === SITEID) {
+if ((int) $course->id === (int) SITEID) {
     require_login();
 } else {
     require_login($course);

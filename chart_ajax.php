@@ -38,7 +38,7 @@ $courseid = required_param('courseid', PARAM_INT);
 
 // The course of the page showing the block: it is what %%COURSEID%% stands for.
 $course = get_course($courseid);
-if ((int) $course->id === SITEID) {
+if ((int) $course->id === (int) SITEID) {
     require_login();
 } else {
     require_login($course);

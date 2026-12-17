@@ -1,0 +1,111 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace block_cr_extension\local;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * Tests for the read-only guard and the SELECT-clause parser.
+ *
+ * These guard the two places that read report SQL by hand: data_provider::is_read_only()
+ * refuses anything but SELECT / WITH before a report runs, and sql_columns::parse()
+ * names the columns when a report returns no rows.
+ *
+ * @package    block_cr_extension
+ * @category   test
+ * @copyright  2026 yasada0819
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \block_cr_extension\local\data_provider
+ * @covers     \block_cr_extension\local\sql_columns
+ */
+#[CoversClass(\block_cr_extension\local\data_provider::class)]
+#[CoversClass(\block_cr_extension\local\sql_columns::class)]
+final class sql_guard_test extends \basic_testcase {
+
+    /**
+     * SQL and whether it may run.
+     *
+     * @return array
+     */
+    public static function read_only_provider(): array {
+        return [
+            'plain select' => ['SELECT id FROM {user}', true],
+            'lower case' => ['select id from {user}', true],
+            'with' => ['WITH t AS (SELECT 1 AS a) SELECT a FROM t', true],
+            'leading comment' => ["-- report\nSELECT 1", true],
+            'leading block comment' => ['/* x */ SELECT 1', true],
+            'final semicolon' => ['SELECT 1;', true],
+            'column named like a keyword' => ['SELECT u.lastupdated FROM {user} u', true],
+            'insert' => ['INSERT INTO {user} (id) VALUES (1)', false],
+            'update' => ['UPDATE {user} SET deleted = 1', false],
+            'delete in a cte' => ['WITH d AS (DELETE FROM {user} RETURNING id) SELECT * FROM d', false],
+            'second statement' => ['SELECT 1; DROP TABLE {user}', false],
+            'two selects' => ['SELECT 1; SELECT 2', false],
+            'keyword hidden after comment' => ['/* SELECT */ DELETE FROM {user}', false],
+            'create' => ['CREATE TABLE x (id int)', false],
+            'empty' => ['', false],
+        ];
+    }
+
+    /**
+     * Only a single SELECT / WITH statement passes.
+     *
+     * @dataProvider read_only_provider
+     * @param string $sql
+     * @param bool $expected
+     */
+    #[DataProvider('read_only_provider')]
+    public function test_is_read_only(string $sql, bool $expected): void {
+        $this->assertSame($expected, data_provider::is_read_only($sql));
+    }
+
+    /**
+     * SQL and the column names it should give.
+     *
+     * @return array
+     */
+    public static function columns_provider(): array {
+        return [
+            'aliases' => ['SELECT u.id AS userid, u.firstname name FROM {user} u', ['userid', 'name']],
+            'dotted names' => ['SELECT u.id, u.email FROM {user} u', ['id', 'email']],
+            'function with alias' => ['SELECT COUNT(*) AS n, MAX(a.b) AS m FROM t a', ['n', 'm']],
+            'commas inside functions' => ["SELECT CONCAT(a, ', ', b) AS full, c FROM t", ['full', 'c']],
+            'quoted alias' => ['SELECT 1 AS "学年", 2 AS `組` FROM t', ['学年', '組']],
+            'japanese alias' => ['SELECT u.id AS 学生 FROM {user} u', ['学生']],
+            'star is left out' => ['SELECT *, u.id AS x FROM {user} u', ['x']],
+            'subquery in the list' => ['SELECT (SELECT COUNT(1) FROM t2) AS cnt, a FROM t', ['cnt', 'a']],
+            'cte is skipped' => ['WITH s AS (SELECT q AS inner1 FROM t) SELECT s.inner1 AS outer1 FROM s', ['outer1']],
+            'placeholders and comments' => ["SELECT a /* , hidden */ , b -- , c\nFROM t WHERE x = %%COURSEID%%", ['a', 'b']],
+            'from in a string' => ["SELECT 'from here' AS label, b FROM t", ['label', 'b']],
+            'duplicates once' => ['SELECT a, t.a FROM t', ['a']],
+            'not a select' => ['UPDATE t SET a = 1', []],
+        ];
+    }
+
+    /**
+     * Column names come from the outermost SELECT list.
+     *
+     * @dataProvider columns_provider
+     * @param string $sql
+     * @param array $expected
+     */
+    #[DataProvider('columns_provider')]
+    public function test_parse_columns(string $sql, array $expected): void {
+        $this->assertSame($expected, sql_columns::parse($sql));
+    }
+}

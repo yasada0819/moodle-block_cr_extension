@@ -95,9 +95,9 @@ class report_copier {
             $context = access::course_context((int) $c->id);
             $courses[] = (object) [
                 'id' => (int) $c->id,
-                'fullname' => (int) $c->id === SITEID ? get_string('site') :
+                'fullname' => (int) $c->id === (int) SITEID ? get_string('site') :
                     format_string($c->fullname, true, ['context' => $context]),
-                'shortname' => (int) $c->id === SITEID ? '' : format_string($c->shortname, true, ['context' => $context]),
+                'shortname' => (int) $c->id === (int) SITEID ? '' : format_string($c->shortname, true, ['context' => $context]),
                 'category' => (int) $c->category,
                 'reports' => $counts[(int) $c->id],
             ];
@@ -151,7 +151,7 @@ class report_copier {
             $components['customsql']['config']->courseid = $destcourseid;
         }
 
-        $srcname = (int) $src->courseid === SITEID ? get_string('site') :
+        $srcname = (int) $src->courseid === (int) SITEID ? get_string('site') :
             ($DB->get_field('course', 'shortname', ['id' => $src->courseid]) ?: get_string('deleted'));
 
         $new = clone($src);
@@ -166,10 +166,17 @@ class report_copier {
         $newid = $DB->insert_record('block_configurable_reports', $new);
         foreach (chart_definition::get_for_report($reportid) as $chart) {
             chart_definition::save($newid, $chart->charttype, $chart->name, chart_definition::config($chart), 0,
-                !empty($chart->visible));
+                !empty($chart->visible), false);
         }
         report_settings::copy($reportid, $newid);
         $transaction->allow_commit();
+
+        // One log entry for the report and its charts.
+        \block_cr_extension\event\report_copied::create([
+            'objectid' => (int) $newid,
+            'context' => access::course_context($destcourseid),
+            'other' => ['sourcereportid' => (int) $reportid, 'sourcecourseid' => (int) $src->courseid],
+        ])->trigger();
 
         return self::COPIED;
     }
