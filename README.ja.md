@@ -17,6 +17,12 @@
 
 レポートのデータは、グラフ・ダッシュボードのマス・ブロックのどれでも、表示のたびに Configurable Reports 自身の権限チェックを通してから読みます。
 
+## これまでの経緯
+
+Configurable Reports のグラフ機能は、2026年5月から [Configurable Reports Extension (legacy)](https://github.com/yasada0819/moodle-block_configurablereports_extension) として開発してきました。Configurable Reports の中で動く Chart.js のグラフ・テンプレートの作成画面・権限の要素で、Configurable Reports 本体にも小さな改修を加えていました（[フォーク、`extension_based` ブランチ](https://github.com/yasada0819/moodle-block_configurablereports/tree/extension_based)）。
+
+2026年12月に、[block_cr_charts](https://pukunui.com.my/turning-sql-reports-into-charts-configurable-reports-chart-for-moodle/)（Pukunui）を参考に、Configurable Reports の外からレポートを読む方式で、グラフ機能をこのプラグインに作り直しました。これで Configurable Reports 本体の改修は不要になりました。旧 Extension で作ったグラフは「旧グラフを移行」でこちらに移せます。
+
 ## 動作環境
 
 - Moodle 4.5 以降
