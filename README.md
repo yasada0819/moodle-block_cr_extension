@@ -17,6 +17,12 @@ Status: alpha.
 
 Report data is always read through Configurable Reports' own permission check, for every chart, cell and block.
 
+## History
+
+Charts for Configurable Reports have been developed here since May 2026, first as [Configurable Reports Extension (legacy)](https://github.com/yasada0819/moodle-block_configurablereports_extension): Chart.js plots, a template builder and permission elements that run inside Configurable Reports, with small changes to Configurable Reports itself ([fork, `extension_based` branch](https://github.com/yasada0819/moodle-block_configurablereports/tree/extension_based)).
+
+In December 2026 the charts were rebuilt in this plugin to read reports from outside Configurable Reports, the approach also taken by [block_cr_charts](https://pukunui.com.my/turning-sql-reports-into-charts-configurable-reports-chart-for-moodle/) (Pukunui), so that no change to Configurable Reports is needed. Charts made with the legacy Extension can be moved here with "Migrate legacy charts".
+
 ## Requirements
 
 - Moodle 4.5 or later
