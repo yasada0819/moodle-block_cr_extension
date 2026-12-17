@@ -19,7 +19,8 @@
  * Every .cr-dashboard on the page is handled. Reports are requested in the order
  * they first appear, one after another (not in parallel), so heavy SQL does not
  * pile up on the database and the dashboard fills in step by step. Cells the
- * viewer may not see are removed, and so is a row left with nothing in it.
+ * viewer may not see are left as empty slots, so the other cells keep their columns;
+ * a row left with nothing visible in it is removed.
  *
  * @module     block_cr_extension/dashboard
  * @copyright  2026 yasada0819
@@ -28,13 +29,18 @@
 define(['block_cr_extension/chartrenderer'], function(renderer) {
 
     /**
-     * Remove a cell, and its row if nothing visible is left in it.
+     * Turn a cell the viewer may not see into an empty slot, so the cells after it keep
+     * their columns; remove the row only if nothing visible is left in it.
      *
      * @param {HTMLElement} cell
      */
-    var removeCell = function(cell) {
+    var emptyCell = function(cell) {
         var row = cell.parentNode;
-        cell.remove();
+        cell.innerHTML = '';
+        cell.className = 'cr-dash-cell cr-dash-empty';
+        cell.removeAttribute('style');
+        cell.removeAttribute('data-reportid');
+        cell.removeAttribute('data-key');
         if (row && !row.querySelector('.cr-dash-cell:not(.cr-dash-empty)')) {
             row.remove();
         }
@@ -66,7 +72,7 @@ define(['block_cr_extension/chartrenderer'], function(renderer) {
             cells.forEach(function(cell) {
                 var key = cell.getAttribute('data-key');
                 if (hide.indexOf(key) !== -1 || html[key] === undefined || html[key] === '') {
-                    removeCell(cell);
+                    emptyCell(cell);
                 } else {
                     cell.innerHTML = html[key];
                 }
@@ -75,7 +81,7 @@ define(['block_cr_extension/chartrenderer'], function(renderer) {
         }).catch(function(e) {
             // eslint-disable-next-line no-console
             console.error('block_cr_extension: failed to load report ' + reportid, e);
-            cells.forEach(removeCell);
+            cells.forEach(emptyCell);
         });
     };
 

@@ -142,6 +142,33 @@ class data_provider {
     }
 
     /**
+     * Whether the user may view the report from this course, without running its SQL.
+     *
+     * The same scope and permission check as get_dataset(), for pages that only need to
+     * know whether to show something and load the data later.
+     *
+     * @param int $reportid
+     * @param int $courseid Course of the page.
+     * @param int $userid
+     * @return bool
+     */
+    public static function can_view_report(int $reportid, int $courseid, int $userid): bool {
+        global $DB;
+        self::require_cr();
+
+        $record = $DB->get_record('block_configurable_reports', ['id' => $reportid]);
+        if (!$record || $record->type !== 'sql') {
+            return false;
+        }
+        $scope = self::resolve_scope($record, $courseid);
+        if (!$scope) {
+            return false;
+        }
+        [$report, $context] = $scope;
+        return self::can_view(new \report_sql($report), $userid, $context);
+    }
+
+    /**
      * Run a report for a user and return its raw rows.
      *
      * @param int $reportid

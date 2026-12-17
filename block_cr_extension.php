@@ -15,6 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 use block_cr_extension\local\access;
+use block_cr_extension\local\chart_block;
 use block_cr_extension\local\chart_definition;
 use block_cr_extension\local\dashboard;
 use block_cr_extension\local\dashboard_view;
@@ -209,41 +210,26 @@ class block_cr_extension extends block_base {
     }
 
     /**
-     * One chart, drawn in the block.
+     * One chart. The block only checks that the viewer may see it and prints an empty frame;
+     * chartblock.js loads the chart afterwards, so the report's SQL does not hold up the page.
      *
      * @param int $courseid
      * @param int $chartid
      * @return void
      */
     protected function content_chart(int $courseid, int $chartid): void {
-        global $DB, $USER;
+        global $USER;
         $chart = chart_definition::get($chartid);
         if (!$chart) {
             $this->editor_message(get_string('blocknotarget', 'block_cr_extension'));
             return;
         }
-        // A hidden chart is seen only by people who manage its report.
-        if (!$chart->visible) {
-            $report = $DB->get_record('block_configurable_reports', ['id' => $chart->reportid]);
-            if (!$report || !access::can_manage_report($report, (int) $USER->id)) {
-                return;
-            }
-        }
-        try {
-            // The permission check of the chart's report, for this viewer and this course.
-            $data = data_provider::get_dataset((int) $chart->reportid, $courseid, (int) $USER->id);
-            if ($data->is_empty()) {
-                $this->content->text = html_writer::div(get_string('nodata', 'block_cr_extension'), 'text-muted small');
-            } else {
-                $this->content->text = chart_definition::render($chart, $data);
-                $this->page->requires->js_call_amd('block_cr_extension/chartrenderer', 'initAll');
-            }
-        } catch (moodle_exception $e) {
-            if ($e->errorcode !== 'reportnotavailable') {
-                $this->editor_message($e->getMessage());
-            }
+        // Not shown at all to people who may not see the chart (hidden, or the report's permission check).
+        if (!chart_block::can_view($chart, $courseid, (int) $USER->id)) {
             return;
         }
+        $this->content->text = chart_block::placeholder($chart, $courseid);
+        $this->page->requires->js_call_amd('block_cr_extension/chartblock', 'init');
         $this->content->footer = html_writer::link(new moodle_url('/blocks/cr_extension/view.php',
             ['id' => $chart->reportid, 'courseid' => $courseid, 'chartid' => $chart->id]),
             get_string('openreport', 'block_cr_extension'));
