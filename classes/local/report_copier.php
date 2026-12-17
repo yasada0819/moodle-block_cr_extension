@@ -44,6 +44,8 @@ class report_copier {
     public const SKIPPED_ACCESS = 'access';
     /** @var string Components the destination site cannot load. */
     public const SKIPPED_COMPONENTS = 'components';
+    /** @var string SQL that is not read-only. */
+    public const SKIPPED_SQL = 'sql';
 
     /**
      * Load the Configurable Reports functions used here.
@@ -122,12 +124,31 @@ class report_copier {
     }
 
     /**
+     * Whether a report's SQL would change data (or is not a single SELECT / WITH).
+     *
+     * Such reports are not copied: Configurable Reports runs them from viewreport.php when its
+     * SQL security setting is off, and this plugin should not spread them to other courses.
+     *
+     * @param stdClass $report Row of block_configurable_reports.
+     * @return bool
+     */
+    public static function has_unsafe_sql(stdClass $report): bool {
+        self::require_cr();
+        if ($report->type !== 'sql') {
+            return false;
+        }
+        $components = cr_unserialize($report->components ?? '');
+        $sql = (string) ($components['customsql']['config']->querysql ?? '');
+        return trim($sql) !== '' && !data_provider::is_read_only($sql);
+    }
+
+    /**
      * Copy one report and its charts into a course.
      *
      * @param int $reportid
      * @param int $destcourseid
      * @param int $userid New owner.
-     * @return string One of COPIED, SKIPPED_ACCESS, SKIPPED_COMPONENTS.
+     * @return string One of COPIED, SKIPPED_ACCESS, SKIPPED_COMPONENTS, SKIPPED_SQL.
      */
     public static function copy(int $reportid, int $destcourseid, int $userid): string {
         global $DB;
@@ -136,6 +157,9 @@ class report_copier {
         $src = $DB->get_record('block_configurable_reports', ['id' => $reportid]);
         if (!$src || (int) $src->courseid === $destcourseid || !access::can_manage_report($src, $userid)) {
             return self::SKIPPED_ACCESS;
+        }
+        if (self::has_unsafe_sql($src)) {
+            return self::SKIPPED_SQL;
         }
 
         $components = cr_unserialize($src->components ?? '');
