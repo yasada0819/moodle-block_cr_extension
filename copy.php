@@ -55,7 +55,8 @@ $PAGE->set_heading(format_string($course->fullname));
 if (optional_param('docopy', 0, PARAM_BOOL)) {
     require_sesskey();
     $reportids = optional_param_array('reportids', [], PARAM_INT);
-    $results = [report_copier::COPIED => 0, report_copier::SKIPPED_ACCESS => 0, report_copier::SKIPPED_COMPONENTS => 0];
+    $results = [report_copier::COPIED => 0, report_copier::SKIPPED_ACCESS => 0, report_copier::SKIPPED_COMPONENTS => 0,
+        report_copier::SKIPPED_SQL => 0];
     foreach ($reportids as $reportid) {
         $results[report_copier::copy((int) $reportid, (int) $course->id, (int) $USER->id)]++;
     }
@@ -67,6 +68,9 @@ if (optional_param('docopy', 0, PARAM_BOOL)) {
     if ($results[report_copier::SKIPPED_COMPONENTS]) {
         \core\notification::warning(get_string('skippedcomponents', 'block_cr_extension',
             $results[report_copier::SKIPPED_COMPONENTS]));
+    }
+    if ($results[report_copier::SKIPPED_SQL]) {
+        \core\notification::warning(get_string('skippedsql', 'block_cr_extension', $results[report_copier::SKIPPED_SQL]));
     }
     redirect($manageurl);
 }
@@ -105,9 +109,14 @@ if (isset($courses[$fromcourseid])) {
         get_string('visible')];
     $table->attributes['class'] = 'generaltable';
     foreach ($reports as $report) {
+        // Reports whose SQL is not read-only cannot be chosen (copy() refuses them too).
+        $unsafe = report_copier::has_unsafe_sql($report);
         $checkbox = html_writer::checkbox('reportids[]', $report->id, false, '',
-            ['id' => 'report' . $report->id]);
+            ['id' => 'report' . $report->id] + ($unsafe ? ['disabled' => 'disabled'] : []));
         $name = html_writer::label(format_string($report->name, true, ['context' => $sourcecontext]), 'report' . $report->id);
+        if ($unsafe) {
+            $name .= html_writer::div(get_string('notcopyablesql', 'block_cr_extension'), 'small text-muted');
+        }
         $table->data[] = [$checkbox, $name, s($report->type), $report->visible ? get_string('yes') : get_string('no')];
     }
     echo html_writer::table($table);

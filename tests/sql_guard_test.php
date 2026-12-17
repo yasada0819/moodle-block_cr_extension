@@ -59,6 +59,21 @@ final class sql_guard_test extends \basic_testcase {
             'keyword hidden after comment' => ['/* SELECT */ DELETE FROM {user}', false],
             'create' => ['CREATE TABLE x (id int)', false],
             'empty' => ['', false],
+            // Keywords and semicolons inside strings, quoted names and comments do not count.
+            'keyword in a string' => ["SELECT l.id FROM {logstore_standard_log} l WHERE l.action = 'update'", true],
+            'semicolon in a string' => ["SELECT 'a;b' AS x", true],
+            'doubled quote and quoted name' => ["SELECT 'it''s' AS x, \"delete\" AS y FROM t", true],
+            'replace function' => ["SELECT REPLACE(u.email, 'a', 'b') AS e FROM {user} u", true],
+            // A string or comment must not hide a statement, under any database's reading.
+            'comment marker in a string' => ["SELECT '--'; DELETE FROM {user}", false],
+            'block comment marker in a string' => ["SELECT '/*' AS a; DELETE FROM {user} -- */", false],
+            'backslash escape (mysql)' => ["SELECT 'x\\' , 1 FROM t; DELETE FROM u; -- '", false],
+            'hash comment (mysql)' => ["SELECT 1 # '\n; DELETE FROM u; -- '", false],
+            'dollar quote (postgres)' => ["SELECT \$\$ ' \$\$; DELETE FROM t; -- '", false],
+            'select into a table' => ['SELECT * INTO newtable FROM {user}', false],
+            'into outfile' => ["SELECT * FROM {user} INTO OUTFILE '/tmp/u'", false],
+            'unclosed string' => ["SELECT 'open", false],
+            'unclosed comment' => ['SELECT 1 /* open', false],
         ];
     }
 

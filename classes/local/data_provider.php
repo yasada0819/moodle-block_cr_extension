@@ -239,24 +239,114 @@ class data_provider {
         return sql_columns::parse($components['customsql']['config']->querysql ?? '');
     }
 
+    /** @var string Keywords that change data or schema, or write files. */
+    protected const WRITE_KEYWORDS = '~\b(INSERT|UPDATE|DELETE|MERGE|UPSERT|REPLACE\s+INTO|INTO|DROP|ALTER|CREATE|TRUNCATE|RENAME' .
+        '|GRANT|REVOKE|CALL|EXEC|EXECUTE|COPY|LOCK|LOAD\s+DATA|HANDLER|VACUUM|REINDEX|CLUSTER)\b~i';
+
     /**
      * Whether the SQL is a single read-only statement starting with SELECT or WITH.
+     *
+     * Strings, quoted names and comments are blanked out first, so a keyword or a semicolon
+     * inside them neither blocks a harmless report nor hides a statement. Databases read them
+     * differently (backslash escapes and # comments in MySQL, $$ strings in PostgreSQL), so the
+     * SQL must be read-only under every reading; anything left unclosed is refused.
      *
      * @param string $sql
      * @return bool
      */
     public static function is_read_only(string $sql): bool {
-        // Drop comments before looking at the first keyword.
-        $clean = preg_replace(['~/\*.*?\*/~s', '~--[^\n]*~'], ' ', $sql);
-        $clean = trim($clean);
-        if (!preg_match('~^(SELECT|WITH)\b~i', $clean)) {
+        foreach ([false, true] as $backslash) {
+            foreach ([false, true] as $hash) {
+                foreach ([false, true] as $dollar) {
+                    $code = self::code_only($sql, $backslash, $hash, $dollar);
+                    if ($code === null || !self::code_is_read_only($code)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Checks on SQL whose strings and comments are already blanked out.
+     *
+     * @param string $code
+     * @return bool
+     */
+    protected static function code_is_read_only(string $code): bool {
+        $code = trim($code);
+        if (!preg_match('~^(SELECT|WITH)\b~i', $code)) {
             return false;
         }
-        if (preg_match('~\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|GRANT|REVOKE)\b~i', $clean)) {
+        if (preg_match(self::WRITE_KEYWORDS, $code)) {
             return false;
         }
-        // A semicolon is only allowed as the final character.
-        return strpos(rtrim($clean, "; \t\n\r"), ';') === false;
+        // A semicolon is only allowed at the very end.
+        return strpos(rtrim($code, "; \t\n\r"), ';') === false;
+    }
+
+    /**
+     * The SQL with every string, quoted name and comment replaced by a space, in one pass.
+     *
+     * @param string $sql
+     * @param bool $backslash A backslash escapes the next character inside quotes (MySQL).
+     * @param bool $hash # starts a comment to the end of the line (MySQL).
+     * @param bool $dollar $tag$ ... $tag$ is a string (PostgreSQL).
+     * @return string|null Null when a string or comment is not closed.
+     */
+    protected static function code_only(string $sql, bool $backslash, bool $hash, bool $dollar): ?string {
+        $out = '';
+        $len = strlen($sql);
+        $i = 0;
+        while ($i < $len) {
+            $c = $sql[$i];
+            $two = substr($sql, $i, 2);
+            if ($c === "'" || $c === '"' || $c === '`') {
+                $j = $i + 1;
+                while (true) {
+                    if ($j >= $len) {
+                        return null;
+                    }
+                    if ($backslash && $sql[$j] === '\\') {
+                        $j += 2;
+                        continue;
+                    }
+                    if ($sql[$j] === $c) {
+                        if ($j + 1 < $len && $sql[$j + 1] === $c) {
+                            $j += 2;
+                            continue;
+                        }
+                        break;
+                    }
+                    $j++;
+                }
+                $out .= ' ';
+                $i = $j + 1;
+            } else if ($two === '--' || ($hash && $c === '#')) {
+                $j = strpos($sql, "\n", $i);
+                $out .= ' ';
+                $i = $j === false ? $len : $j + 1;
+            } else if ($two === '/*') {
+                $j = strpos($sql, '*/', $i + 2);
+                if ($j === false) {
+                    return null;
+                }
+                $out .= ' ';
+                $i = $j + 2;
+            } else if ($dollar && $c === '$' && preg_match('~\G\$([A-Za-z_][A-Za-z0-9_]*)?\$~', $sql, $m, 0, $i)) {
+                $j = strpos($sql, $m[0], $i + strlen($m[0]));
+                if ($j === false) {
+                    return null;
+                }
+                $out .= ' ';
+                $i = $j + strlen($m[0]);
+            } else {
+                $out .= $c;
+                $i++;
+            }
+        }
+        return $out;
     }
 
     /**

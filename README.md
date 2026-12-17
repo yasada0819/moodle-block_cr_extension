@@ -15,7 +15,7 @@ Status: alpha.
 - **Copy reports** (with their charts) from another course.
 - **Migrate legacy charts**: plots stored inside Configurable Reports (the old Extension's plot types and Configurable Reports' pChart bar / line / pie) become charts of this plugin. The originals are kept.
 
-Report data is always read through Configurable Reports' own permission check, for every chart, cell and block, and only `SELECT` / `WITH` statements are run.
+Report data is always read through Configurable Reports' own permission check, for every chart, cell and block.
 
 ## Requirements
 
@@ -51,6 +51,8 @@ There is no capability of its own; Configurable Reports' capabilities are used.
 | Add, edit, show / hide, delete charts of a report | `managereports`, or `manageownreports` for your own reports |
 | Manage dashboards | `managereports` (dashboards belong to the course, not to a report owner) |
 | Copy reports into a course | `managereports` in the destination, and manage rights on the source report |
+
+This plugin only runs a report whose SQL is a single `SELECT` / `WITH` statement, even when Configurable Reports' "SQL security" setting (`block_configurable_reports | sqlsecurity`) is off and Configurable Reports itself would run statements that change data. Such reports get no chart, and they cannot be copied to another course.
 
 Hidden charts are seen only by people who may manage their report; hidden dashboards only by people with `managereports`. In a dashboard, cells the viewer may not see are left empty, so the other cells keep their columns.
 
