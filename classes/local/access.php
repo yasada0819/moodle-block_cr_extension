@@ -43,7 +43,7 @@ class access {
      * @return context
      */
     public static function course_context(int $courseid): context {
-        return $courseid === SITEID ? context_system::instance() : context_course::instance($courseid);
+        return $courseid === (int) SITEID ? context_system::instance() : context_course::instance($courseid);
     }
 
     /**

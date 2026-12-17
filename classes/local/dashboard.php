@@ -108,10 +108,30 @@ class dashboard {
         if ($id) {
             $record->id = $id;
             $DB->update_record(self::TABLE, $record);
+            self::trigger(\block_cr_extension\event\dashboard_updated::class, $record);
             return $id;
         }
         $record->timecreated = $now;
-        return $DB->insert_record(self::TABLE, $record);
+        $record->id = $DB->insert_record(self::TABLE, $record);
+        self::trigger(\block_cr_extension\event\dashboard_created::class, $record);
+        return (int) $record->id;
+    }
+
+    /**
+     * Show or hide a dashboard.
+     *
+     * @param int $id
+     * @param bool $visible
+     * @return void
+     */
+    public static function set_visible(int $id, bool $visible): void {
+        global $DB, $USER;
+        $DB->update_record(self::TABLE, (object) [
+            'id' => $id, 'visible' => $visible ? 1 : 0, 'usermodified' => $USER->id, 'timemodified' => time(),
+        ]);
+        if ($dash = self::get($id)) {
+            self::trigger(\block_cr_extension\event\dashboard_updated::class, $dash);
+        }
     }
 
     /**
@@ -122,7 +142,27 @@ class dashboard {
      */
     public static function delete(int $id): void {
         global $DB;
+        $dash = self::get($id);
+        if (!$dash) {
+            return;
+        }
         $DB->delete_records(self::TABLE, ['id' => $id]);
+        self::trigger(\block_cr_extension\event\dashboard_deleted::class, $dash);
+    }
+
+    /**
+     * Log a change to a dashboard, in the context of its course.
+     *
+     * @param string $eventclass One of the block_cr_extension\event\dashboard_* classes.
+     * @param stdClass $dash The dashboard record (for a deletion, as it was before).
+     * @return void
+     */
+    protected static function trigger(string $eventclass, stdClass $dash): void {
+        $eventclass::create([
+            'objectid' => (int) $dash->id,
+            'context' => access::course_context((int) $dash->courseid),
+            'other' => ['name' => (string) $dash->name, 'visible' => (int) $dash->visible],
+        ])->trigger();
     }
 
     /**

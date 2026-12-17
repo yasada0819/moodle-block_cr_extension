@@ -58,6 +58,18 @@ block settings ──▶ data_provider ──▶ chart builder ──▶ Chart.j
 - `%%FILTER_*%%` placeholders get no value: the block has no filter UI yet.
 - `%%COURSEID%%` is the course of the page showing the block (the site on the Dashboard).
 
+## Logging
+
+Changes made through this plugin are logged as events: `chart_created` / `chart_updated` / `chart_deleted` (in the context of the report's course; showing or hiding is an update), `dashboard_created` / `dashboard_updated` / `dashboard_deleted` (in the dashboard's course), and `report_copied` (in the destination course; one event per report, the charts copied with it are not logged one by one). A chart migrated from a legacy plot records the plot's element id.
+
+## Tests
+
+PHPUnit tests are in `tests/`. Some run against the installed Configurable Reports, so run them with the version you deploy (they pass with both the 5.2-based fork and 5.3.3):
+
+```
+vendor/bin/phpunit --testsuite block_cr_extension_testsuite
+```
+
 ## Building the JavaScript
 
 `amd/build/*.min.js` and their `.map` files are the output of Moodle's grunt. After changing `amd/src/`, rebuild from a Moodle checkout with the plugin under `blocks/cr_extension` (`public/blocks/cr_extension` from Moodle 5.1):

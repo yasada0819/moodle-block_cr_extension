@@ -108,6 +108,38 @@ class chart_definition {
         $DB->update_record(self::TABLE, (object) [
             'id' => $id, 'visible' => $visible ? 1 : 0, 'usermodified' => $USER->id, 'timemodified' => time(),
         ]);
+        if ($chart = self::get($id)) {
+            self::trigger(\block_cr_extension\event\chart_updated::class, $chart);
+        }
+    }
+
+    /**
+     * Log a change to a chart, in the context of its report's course.
+     *
+     * @param string $eventclass One of the block_cr_extension\event\chart_* classes.
+     * @param stdClass $chart The chart record (for a deletion, as it was before).
+     * @return void
+     */
+    protected static function trigger(string $eventclass, stdClass $chart): void {
+        global $DB;
+        $courseid = (int) $DB->get_field('block_configurable_reports', 'courseid', ['id' => $chart->reportid]);
+        $other = [
+            'reportid' => (int) $chart->reportid,
+            'charttype' => (string) $chart->charttype,
+            'name' => (string) $chart->name,
+            'visible' => (int) $chart->visible,
+        ];
+        $legacy = self::config($chart)[legacy_migrator::SOURCE_KEY] ?? null;
+        if ($legacy !== null && $eventclass === \block_cr_extension\event\chart_created::class) {
+            $other['legacyelement'] = (string) $legacy;
+        }
+        $context = $courseid && $DB->record_exists('course', ['id' => $courseid])
+            ? access::course_context($courseid) : \context_system::instance();
+        $eventclass::create([
+            'objectid' => (int) $chart->id,
+            'context' => $context,
+            'other' => $other,
+        ])->trigger();
     }
 
     /**
@@ -141,10 +173,12 @@ class chart_definition {
      * @param array $config
      * @param int $id 0 to create.
      * @param bool $visible Hidden charts are seen only by people who manage the report.
+     * @param bool $log Trigger chart_created / chart_updated. Off only when the caller logs the
+     *        change as a whole (a report copied with its charts logs one report_copied).
      * @return int Chart id.
      */
     public static function save(int $reportid, string $charttype, string $name, array $config, int $id = 0,
-            bool $visible = true): int {
+            bool $visible = true, bool $log = true): int {
         global $DB, $USER;
         $now = time();
         $record = (object) [
@@ -159,11 +193,18 @@ class chart_definition {
         if ($id) {
             $record->id = $id;
             $DB->update_record(self::TABLE, $record);
+            if ($log) {
+                self::trigger(\block_cr_extension\event\chart_updated::class, $record);
+            }
             return $id;
         }
         $record->timecreated = $now;
         $record->sortorder = (int) $DB->get_field(self::TABLE, 'COALESCE(MAX(sortorder), 0) + 1', ['reportid' => $reportid]);
-        return $DB->insert_record(self::TABLE, $record);
+        $record->id = $DB->insert_record(self::TABLE, $record);
+        if ($log) {
+            self::trigger(\block_cr_extension\event\chart_created::class, $record);
+        }
+        return (int) $record->id;
     }
 
     /**
@@ -174,7 +215,12 @@ class chart_definition {
      */
     public static function delete(int $id): void {
         global $DB;
+        $chart = self::get($id);
+        if (!$chart) {
+            return;
+        }
         $DB->delete_records(self::TABLE, ['id' => $id]);
+        self::trigger(\block_cr_extension\event\chart_deleted::class, $chart);
     }
 
     /**
