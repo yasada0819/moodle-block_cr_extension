@@ -26,7 +26,8 @@ use stdClass;
  *
  * The page only lays out placeholders. dashboard.js then asks dashboard_ajax.php for one
  * report at a time, in the order the reports first appear, and fills that report's cells.
- * Cells the viewer may not see come back as "hide" and are removed.
+ * Cells the viewer may not see come back as "hide" and are left as empty slots (the other
+ * cells keep their columns); a row with nothing visible left is removed.
  *
  * @package    block_cr_extension
  * @copyright  2026 yasada0819
