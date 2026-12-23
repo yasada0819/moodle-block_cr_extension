@@ -46,6 +46,8 @@ class report_copier {
     public const SKIPPED_COMPONENTS = 'components';
     /** @var string SQL that is not read-only. */
     public const SKIPPED_SQL = 'sql';
+    /** @var string An SQL report, and the user may not write SQL reports in the destination. */
+    public const SKIPPED_SQLCAPABILITY = 'sqlcapability';
 
     /**
      * Load the Configurable Reports functions used here.
@@ -124,6 +126,25 @@ class report_copier {
     }
 
     /**
+     * Whether the current user may create a report of this type in the destination course.
+     *
+     * The same rule Configurable Reports applies when a report is created, edited or copied:
+     * SQL reports need managesqlreports there (and, when the site sets one, a place on its list
+     * of users allowed to write SQL). Other report types need nothing beyond can_copy_into().
+     *
+     * @param stdClass $report Row of block_configurable_reports.
+     * @param int $destcourseid
+     * @return bool
+     */
+    public static function can_create_type(stdClass $report, int $destcourseid): bool {
+        if ($report->type !== 'sql') {
+            return true;
+        }
+        self::require_cr();
+        return block_configurable_reports_can_managesqlreports(access::course_context($destcourseid));
+    }
+
+    /**
      * Whether a report's SQL would change data (or is not a single SELECT / WITH).
      *
      * Such reports are not copied: Configurable Reports runs them from viewreport.php when its
@@ -147,8 +168,9 @@ class report_copier {
      *
      * @param int $reportid
      * @param int $destcourseid
-     * @param int $userid New owner.
-     * @return string One of COPIED, SKIPPED_ACCESS, SKIPPED_COMPONENTS, SKIPPED_SQL.
+     * @param int $userid New owner. Must be the current user: Configurable Reports checks the SQL
+     *        permission for the logged-in user.
+     * @return string One of COPIED, SKIPPED_ACCESS, SKIPPED_COMPONENTS, SKIPPED_SQL, SKIPPED_SQLCAPABILITY.
      */
     public static function copy(int $reportid, int $destcourseid, int $userid): string {
         global $DB;
@@ -157,6 +179,9 @@ class report_copier {
         $src = $DB->get_record('block_configurable_reports', ['id' => $reportid]);
         if (!$src || (int) $src->courseid === $destcourseid || !access::can_manage_report($src, $userid)) {
             return self::SKIPPED_ACCESS;
+        }
+        if (!self::can_create_type($src, $destcourseid)) {
+            return self::SKIPPED_SQLCAPABILITY;
         }
         if (self::has_unsafe_sql($src)) {
             return self::SKIPPED_SQL;

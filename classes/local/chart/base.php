@@ -63,7 +63,7 @@ abstract class base {
      * Fields that pick the data (columns, aggregation).
      *
      * @param MoodleQuickForm $mform
-     * @param array $columns column name => label, with '' => choose.
+     * @param array $columns column name => label (already HTML-escaped: printed as is), with '' => choose.
      * @param \moodleform $form The form, for repeat_elements().
      * @param int $seriescount Series already stored.
      * @return void

@@ -92,11 +92,15 @@ $charts = [];
 $reports = [];
 $available = data_provider::get_available_reports((int) $course->id, (int) $USER->id);
 $manageable = access::manageable_report_ids(array_keys($available), (int) $USER->id);
+// Labels go to dashboardbuilder.js as JSON in a data attribute and are set with textContent,
+// so they must be plain text: get_available_reports() gives HTML-escaped names.
+$plain = static fn(string $html): string => html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 foreach ($available as $reportid => $reportname) {
+    $reportname = $plain($reportname);
     $reports[] = ['id' => (int) $reportid, 'label' => $reportname];
     $includehidden = in_array((int) $reportid, $manageable, true);
     foreach (chart_definition::get_for_report((int) $reportid, $includehidden) as $chart) {
-        $charts[] = ['id' => (int) $chart->id, 'label' => $reportname . ' — ' . format_string($chart->name) .
+        $charts[] = ['id' => (int) $chart->id, 'label' => $reportname . ' — ' . format_string($chart->name, true, ['escape' => false]) .
             ($chart->visible ? '' : ' ' . get_string('hiddensuffix', 'block_cr_extension'))];
     }
 }

@@ -125,14 +125,17 @@ try {
     $columns = [];
     $columnerror = $e->getMessage();
 }
+// Column names come from the report's SQL aliases, which the report's author chooses, and
+// core's select template prints option labels unescaped: escape the label, keep the raw value.
+// These labels feed every column pull-down, including the tile and scatter ones in chart\base.
 $options = ['' => get_string('choosedots')];
 foreach ($columns as $column) {
-    $options[$column] = $column;
+    $options[$column] = s($column);
 }
 // Keep columns the chart already uses selectable, even if the SQL no longer returns them.
 foreach ($typeclass::all_referenced_columns($config) as $column) {
     if (!isset($options[$column])) {
-        $options[$column] = get_string('missingcolumn', 'block_cr_extension', $column);
+        $options[$column] = get_string('missingcolumn', 'block_cr_extension', s($column));
     }
 }
 
