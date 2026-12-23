@@ -76,6 +76,35 @@ final class report_copier_test extends \advanced_testcase {
     }
 
     /**
+     * Copying an SQL report needs the right to write SQL reports in the destination, as in
+     * Configurable Reports; managing reports there is not enough.
+     */
+    public function test_sql_report_needs_managesqlreports(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $source = $gen->create_course();
+        $dest = $gen->create_course();
+        $user = $gen->create_user();
+        $roleid = $gen->create_role(['shortname' => 'crmanager']);
+        assign_capability('block/configurable_reports:managereports', CAP_ALLOW, $roleid, \context_system::instance());
+        $gen->role_assign($roleid, $user->id, \context_course::instance($source->id)->id);
+        $gen->role_assign($roleid, $user->id, \context_course::instance($dest->id)->id);
+        $this->setUser($user);
+        $report = $this->create_report((int) $source->id, 'SELECT 1 AS a');
+
+        $this->assertFalse(report_copier::can_create_type($report, (int) $dest->id));
+        $this->assertSame(report_copier::SKIPPED_SQLCAPABILITY,
+            report_copier::copy((int) $report->id, (int) $dest->id, (int) $user->id));
+        $this->assertFalse($DB->record_exists('block_configurable_reports', ['courseid' => $dest->id]));
+
+        assign_capability('block/configurable_reports:managesqlreports', CAP_ALLOW, $roleid, \context_system::instance());
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->assertTrue(report_copier::can_create_type($report, (int) $dest->id));
+        $this->assertSame(report_copier::COPIED, report_copier::copy((int) $report->id, (int) $dest->id, (int) $user->id));
+    }
+
+    /**
      * A read-only report is copied, even with SQL words inside its strings.
      */
     public function test_read_only_sql_is_copied(): void {
