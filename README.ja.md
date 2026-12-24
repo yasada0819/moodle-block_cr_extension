@@ -26,7 +26,7 @@ Configurable Reports のグラフ機能は、2026年5月から [Configurable Rep
 ## 動作環境
 
 - Moodle 4.5 以降
-- `block_configurable_reports`（5.2 または 5.3.3）
+- `block_configurable_reports`（5.2、5.3.3、5.3.4 のいずれか）
 
 ## インストール
 
@@ -101,7 +101,7 @@ Configurable Reports のグラフ機能は、2026年5月から [Configurable Rep
 
 ### テスト
 
-PHPUnit のテストは `tests/` にあります。インストールされている Configurable Reports を通して動くテストもあるので、運用するバージョンで実行してください（5.2 と 5.3.3 で通ることを確認しています）。
+PHPUnit のテストは `tests/` にあります。インストールされている Configurable Reports を通して動くテストもあるので、運用するバージョンで実行してください（5.2、5.3.3、5.3.4 で通ることを確認しています）。
 
 ```
 vendor/bin/phpunit --testsuite block_cr_extension_testsuite

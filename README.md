@@ -26,7 +26,7 @@ In December 2026, following the approach of [block_cr_charts](https://pukunui.co
 ## Requirements
 
 - Moodle 4.5 or later
-- `block_configurable_reports` (5.2 or 5.3.3)
+- `block_configurable_reports` (5.2, 5.3.3 or 5.3.4)
 
 ## Installation
 
@@ -101,7 +101,7 @@ page / block ──▶ data_provider ──▶ chart builder ──▶ Chart.js 
 
 ### Tests
 
-PHPUnit tests are in `tests/`. Some run against the installed Configurable Reports, so run them with the version you deploy (they pass with 5.2 and 5.3.3):
+PHPUnit tests are in `tests/`. Some run against the installed Configurable Reports, so run them with the version you deploy (they pass with 5.2, 5.3.3 and 5.3.4):
 
 ```
 vendor/bin/phpunit --testsuite block_cr_extension_testsuite

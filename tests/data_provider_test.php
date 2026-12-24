@@ -68,6 +68,8 @@ final class data_provider_test extends \advanced_testcase {
      */
     public function test_get_dataset(): void {
         $this->resetAfterTest();
+        // Configurable Reports 5.3.4 refuses to run SQL reports inside a transaction, such as PHPUnit's own.
+        $this->preventResetByRollback();
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
         $this->on_course_page($course);
@@ -87,6 +89,8 @@ final class data_provider_test extends \advanced_testcase {
      */
     public function test_global_report_takes_the_viewing_course(): void {
         $this->resetAfterTest();
+        // Configurable Reports 5.3.4 refuses to run SQL reports inside a transaction, such as PHPUnit's own.
+        $this->preventResetByRollback();
         $this->setAdminUser();
         $home = $this->getDataGenerator()->create_course();
         $other = $this->getDataGenerator()->create_course();
@@ -102,6 +106,8 @@ final class data_provider_test extends \advanced_testcase {
      */
     public function test_out_of_scope(): void {
         $this->resetAfterTest();
+        // Configurable Reports 5.3.4 refuses to run SQL reports inside a transaction, such as PHPUnit's own.
+        $this->preventResetByRollback();
         $this->setAdminUser();
         $home = $this->getDataGenerator()->create_course();
         $other = $this->getDataGenerator()->create_course();
@@ -119,6 +125,8 @@ final class data_provider_test extends \advanced_testcase {
     public function test_write_statement_refused(): void {
         global $DB;
         $this->resetAfterTest();
+        // Configurable Reports 5.3.4 refuses to run SQL reports inside a transaction, such as PHPUnit's own.
+        $this->preventResetByRollback();
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
         $id = $this->create_report((int) $course->id, "UPDATE {course} SET fullname = 'x' WHERE id = %%COURSEID%%");

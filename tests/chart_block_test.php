@@ -36,6 +36,8 @@ final class chart_block_test extends \advanced_testcase {
     public function test_missing_column_message(): void {
         global $CFG, $DB, $PAGE;
         $this->resetAfterTest();
+        // Configurable Reports 5.3.4 refuses to run SQL reports inside a transaction, such as PHPUnit's own.
+        $this->preventResetByRollback();
         $this->setAdminUser();
         require_once($CFG->dirroot . '/blocks/configurable_reports/locallib.php');
         $course = $this->getDataGenerator()->create_course();

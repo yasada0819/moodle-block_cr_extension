@@ -36,6 +36,8 @@ final class legacy_migration_test extends \advanced_testcase {
     public function test_migrated_name_is_plain_text(): void {
         global $CFG, $DB, $PAGE;
         $this->resetAfterTest();
+        // Configurable Reports 5.3.4 refuses to run SQL reports inside a transaction, such as PHPUnit's own.
+        $this->preventResetByRollback();
         $this->setAdminUser();
         require_once($CFG->dirroot . '/blocks/configurable_reports/locallib.php');
         $course = $this->getDataGenerator()->create_course();
@@ -69,6 +71,8 @@ final class legacy_migration_test extends \advanced_testcase {
     public function test_upgrade_restores_migrated_names(): void {
         global $CFG, $DB;
         $this->resetAfterTest();
+        // Configurable Reports 5.3.4 refuses to run SQL reports inside a transaction, such as PHPUnit's own.
+        $this->preventResetByRollback();
         $this->setAdminUser();
         require_once($CFG->libdir . '/upgradelib.php');
         require_once($CFG->dirroot . '/blocks/cr_extension/db/upgrade.php');
