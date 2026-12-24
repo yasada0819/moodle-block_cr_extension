@@ -58,7 +58,7 @@ There is no capability of its own; Configurable Reports' capabilities are used.
 | Manage dashboards | `managereports` (dashboards belong to the course, not to a report owner) |
 | Copy reports into a course | `managereports` in the destination, and manage rights on the source report |
 
-This plugin only runs a report whose SQL is a single `SELECT` / `WITH` statement, even when Configurable Reports' "SQL security" setting (`block_configurable_reports | sqlsecurity`) is off and Configurable Reports itself would run statements that change data. Such reports get no chart, and they cannot be copied to another course.
+This plugin only runs a report whose SQL is a single `SELECT` / `WITH` statement, even when Configurable Reports' "SQL security" setting (`block_configurable_reports | sqlsecurity`) is off and Configurable Reports itself would run statements that change data. Such reports get no chart, and they cannot be copied to another course. This check looks at the SQL text, so it cannot see changes made by calling database functions: it is a second line of defence. The first is Configurable Reports' SQL security setting and who may write report SQL.
 
 Hidden charts are seen only by people who may manage their report; hidden dashboards only by people with `managereports`. In a dashboard, cells the viewer may not see are left empty, so the other cells keep their columns.
 

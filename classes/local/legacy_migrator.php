@@ -90,7 +90,7 @@ class legacy_migrator {
                 $items[] = [
                     'report' => $report,
                     'element' => $element,
-                    'plan' => $migrator->plan($element, format_string($report->name)),
+                    'plan' => $migrator->plan($element, $report->name),
                     'migrated' => in_array((string) ($element['id'] ?? ''), $done, true),
                 ];
             }
@@ -148,7 +148,7 @@ class legacy_migrator {
             } catch (\moodle_exception $e) {
                 $columns = [];
             }
-            $plan = (new self($columns))->plan($element, format_string($report->name));
+            $plan = (new self($columns))->plan($element, $report->name);
             if ($plan['error'] !== null) {
                 return false;
             }

@@ -111,7 +111,7 @@ class chart_block {
         } catch (moodle_exception $e) {
             // Only the people who manage the report learn why it failed; others just do not see it.
             if ($e->errorcode !== 'reportnotavailable' && self::can_manage($chart, $userid)) {
-                return ['html' => $OUTPUT->notification($e->getMessage(), 'info', false)];
+                return ['html' => $OUTPUT->notification(s($e->getMessage()), 'info', false)];
             }
             return ['hide' => true];
         }

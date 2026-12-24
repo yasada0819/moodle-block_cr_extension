@@ -220,6 +220,15 @@ class report_copier {
         report_settings::copy($reportid, $newid);
         $transaction->allow_commit();
 
+        // Configurable Reports 5.3.3 announces every report it creates, copies or imports (it
+        // writes the row itself, as here: it has no API for creating one). Do the same, so
+        // anything listening to its events sees copies made here too.
+        if (class_exists('\block_configurable_reports\event\report_created')) {
+            $created = $DB->get_record('block_configurable_reports', ['id' => $newid], '*', MUST_EXIST);
+            \block_configurable_reports\event\report_created::create_from_report($created,
+                access::course_context($destcourseid), ['copied' => true])->trigger();
+        }
+
         // One log entry for the report and its charts.
         \block_cr_extension\event\report_copied::create([
             'objectid' => (int) $newid,

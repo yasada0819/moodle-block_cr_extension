@@ -207,8 +207,9 @@ class data_provider {
         $prepared = $reportclass->prepare_sql($querysql);
         [$sql, $params] = is_array($prepared) ? $prepared : [$prepared, []];
 
-        // Charts only ever read. Configurable Reports can run INSERT/CREATE when SQL execution
-        // is enabled site-wide; this block must never trigger that path.
+        // Charts only ever read. Configurable Reports can run INSERT/CREATE when its SQL security
+        // setting is off; refuse any statement that is not plainly a single read (see is_read_only()
+        // for what a keyword check can and cannot catch).
         if (!self::is_read_only($sql)) {
             throw new moodle_exception('querynotallowed', 'block_cr_extension');
         }
@@ -249,7 +250,13 @@ class data_provider {
      * Strings, quoted names and comments are blanked out first, so a keyword or a semicolon
      * inside them neither blocks a harmless report nor hides a statement. Databases read them
      * differently (backslash escapes and # comments in MySQL, $$ strings in PostgreSQL), so the
-     * SQL must be read-only under every reading; anything left unclosed is refused.
+     * SQL must be read-only under every reading; anything left unclosed is refused, and so are
+     * MySQL's executable comments (starting "/*!") and optimizer hints (starting "/*+").
+     *
+     * This is a second line of defence, not a sandbox: a keyword check cannot see writes made
+     * by calling functions (PostgreSQL setval(), lo_import(), dblink_exec(), ...). The first line
+     * is Configurable Reports' own "SQL security" setting and who may write report SQL; for a
+     * hard guarantee, the database user would have to be read-only.
      *
      * @param string $sql
      * @return bool
@@ -328,6 +335,12 @@ class data_provider {
                 $out .= ' ';
                 $i = $j === false ? $len : $j + 1;
             } else if ($two === '/*') {
+                // MySQL runs the body of /*! ... */ and reads /*+ ... */ as optimizer hints:
+                // they are code, not comments, so refuse them rather than blank them out.
+                $third = $sql[$i + 2] ?? '';
+                if ($third === '!' || $third === '+') {
+                    return null;
+                }
                 $j = strpos($sql, '*/', $i + 2);
                 if ($j === false) {
                     return null;

@@ -74,6 +74,9 @@ final class sql_guard_test extends \basic_testcase {
             'into outfile' => ["SELECT * FROM {user} INTO OUTFILE '/tmp/u'", false],
             'unclosed string' => ["SELECT 'open", false],
             'unclosed comment' => ['SELECT 1 /* open', false],
+            'mysql executable comment' => ["SELECT * FROM {user} /*!50000 INTO OUTFILE '/tmp/u' */", false],
+            'mysql optimizer hint' => ['SELECT /*+ MAX_EXECUTION_TIME(1) */ id FROM {user}', false],
+            'ordinary block comment' => ['SELECT /* plain note */ id FROM {user}', true],
         ];
     }
 

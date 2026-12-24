@@ -98,5 +98,19 @@ function xmldb_block_cr_extension_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026121608, 'cr_extension');
     }
 
+    if ($oldversion < 2026121705) {
+        // Charts migrated from legacy plots stored the report name as format_string() output,
+        // so "Q&A" was saved as "Q&amp;A" and showed escaped twice. Store the plain text.
+        $like = $DB->sql_like('config', ':legacy');
+        $charts = $DB->get_records_select('block_cr_extension_chart', $like, ['legacy' => '%"_legacy"%'], '', 'id, name');
+        foreach ($charts as $chart) {
+            $plain = html_entity_decode($chart->name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if ($plain !== $chart->name) {
+                $DB->set_field('block_cr_extension_chart', 'name', $plain, ['id' => $chart->id]);
+            }
+        }
+        upgrade_block_savepoint(true, 2026121705, 'cr_extension');
+    }
+
     return true;
 }
