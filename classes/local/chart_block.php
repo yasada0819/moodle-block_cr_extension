@@ -108,16 +108,17 @@ class chart_block {
         }
         try {
             $data = data_provider::get_dataset((int) $chart->reportid, $courseid, $userid);
+            if ($data->is_empty()) {
+                return ['html' => html_writer::div(get_string('nodata', 'block_cr_extension'), 'text-muted small')];
+            }
+            return ['html' => chart_definition::render($chart, $data)];
         } catch (moodle_exception $e) {
-            // Only the people who manage the report learn why it failed; others just do not see it.
+            // The SQL failed, or the chart uses a column the report no longer returns.
+            // Only the people who manage the report learn why; others just do not see it.
             if ($e->errorcode !== 'reportnotavailable' && self::can_manage($chart, $userid)) {
                 return ['html' => $OUTPUT->notification(s($e->getMessage()), 'info', false)];
             }
             return ['hide' => true];
         }
-        if ($data->is_empty()) {
-            return ['html' => html_writer::div(get_string('nodata', 'block_cr_extension'), 'text-muted small')];
-        }
-        return ['html' => chart_definition::render($chart, $data)];
     }
 }

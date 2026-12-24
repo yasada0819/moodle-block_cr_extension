@@ -154,13 +154,14 @@ class report_copier {
      * @return bool
      */
     public static function has_unsafe_sql(stdClass $report): bool {
+        global $DB;
         self::require_cr();
         if ($report->type !== 'sql') {
             return false;
         }
         $components = cr_unserialize($report->components ?? '');
         $sql = (string) ($components['customsql']['config']->querysql ?? '');
-        return trim($sql) !== '' && !data_provider::is_read_only($sql);
+        return trim($sql) !== '' && !data_provider::is_read_only($sql, $DB->get_dbfamily());
     }
 
     /**

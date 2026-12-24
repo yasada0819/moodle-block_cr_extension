@@ -58,7 +58,7 @@ Configurable Reports のグラフ機能は、2026年5月から [Configurable Rep
 | ダッシュボードを管理する | `managereports`（ダッシュボードは特定のレポートの持ち主ではなく、コースに属するため） |
 | 他のコースからレポートをコピーする | コピー先での `managereports` と、コピー元のレポートの管理権限 |
 
-このプラグインが実行するのは、SQL が `SELECT` か `WITH` の文1つだけのレポートです。Configurable Reports の「SQL セキュリティ」（`block_configurable_reports | sqlsecurity`）をオフにして、Configurable Reports 本体ではデータを変更する文も実行できるようにしていても、同じです。そうしたレポートにはグラフが表示されず、他のコースへのコピーもできません。ただし、このチェックは SQL の文面を見るものなので、データベースの関数を呼んで行う変更までは見分けられません。あくまで二段目の守りで、一段目は Configurable Reports の SQL セキュリティの設定と、誰にレポートの SQL を書かせるかです。
+このプラグインが実行するのは、SQL が `SELECT` か `WITH` の文1つだけのレポートです。Configurable Reports 本体で `INSERT` や `CREATE` などの文を実行できるようにしているサイト（「SQL セキュリティ」`block_configurable_reports | sqlsecurity` をオフにし、`config.php` で `$CFG->block_configurable_reports_enable_sql_execution` を有効にした場合）でも、同じです。そうしたレポートにはグラフが表示されず、他のコースへのコピーもできません。ただし、このチェックは SQL の文面を見るものなので、データベースの関数を呼んで行う変更までは見分けられません。あくまで二段目の守りで、一段目は Configurable Reports 自身の SQL のチェックと、誰にレポートの SQL を書かせるかです。
 
 非表示にしたグラフは、そのレポートを管理できる人にだけ見えます。非表示にしたダッシュボードは、`managereports` を持つ人にだけ見えます。ダッシュボードで見る権限のないマスは空欄になり、ほかのマスの位置は変わりません。
 

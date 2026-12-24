@@ -62,4 +62,26 @@ final class legacy_migration_test extends \advanced_testcase {
         $this->assertStringStartsWith('Q&A <b>', $charts[0]->name);
         $this->assertStringNotContainsString('&amp;', $charts[0]->name);
     }
+
+    /**
+     * The upgrade restores the names of charts migrated before 0.12.3, and only those.
+     */
+    public function test_upgrade_restores_migrated_names(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        require_once($CFG->libdir . '/upgradelib.php');
+        require_once($CFG->dirroot . '/blocks/cr_extension/db/upgrade.php');
+        $migrated = chart_definition::save(1, 'bar', 'Q&amp;A (Bar)', [legacy_migrator::SOURCE_KEY => 'p1'], 0, true, false);
+        $plain = chart_definition::save(1, 'bar', 'Sales (Bar)', [legacy_migrator::SOURCE_KEY => 'p2'], 0, true, false);
+        $own = chart_definition::save(1, 'bar', 'About &amp; in HTML', [], 0, true, false);
+
+        set_config('version', 2026121704, 'block_cr_extension');
+        $this->assertTrue(xmldb_block_cr_extension_upgrade(2026121704));
+
+        $names = $DB->get_records_menu(chart_definition::TABLE, null, '', 'id, name');
+        $this->assertSame('Q&A (Bar)', $names[$migrated]);
+        $this->assertSame('Sales (Bar)', $names[$plain]);
+        $this->assertSame('About &amp; in HTML', $names[$own]);
+    }
 }
