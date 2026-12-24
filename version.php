@@ -25,10 +25,10 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'block_cr_extension';
-$plugin->version   = 2026121706;
+$plugin->version   = 2026121707;
 $plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.12.4';
+$plugin->release   = '0.12.5';
 $plugin->dependencies = [
     'block_configurable_reports' => ANY_VERSION,
 ];

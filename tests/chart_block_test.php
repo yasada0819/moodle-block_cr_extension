@@ -34,7 +34,7 @@ final class chart_block_test extends \advanced_testcase {
      * A chart whose column is gone tells the report's manager so, escaped exactly once.
      */
     public function test_missing_column_message(): void {
-        global $CFG, $DB, $PAGE;
+        global $CFG, $DB, $OUTPUT, $PAGE;
         $this->resetAfterTest();
         // Configurable Reports 5.3.4 refuses to run SQL reports inside a transaction, such as PHPUnit's own.
         $this->preventResetByRollback();
@@ -52,11 +52,21 @@ final class chart_block_test extends \advanced_testcase {
             'labelcol' => 'Q&A <b>', 'series' => [['column' => 'n', 'agg' => 'none', 'label' => '']],
         ]);
 
+        // As in chart_ajax.php: this renderer discards notifications.
+        $OUTPUT = new \core\output\core_renderer_ajax($PAGE, RENDERER_TARGET_AJAX);
         $result = chart_block::load($chartid, (int) $course->id, (int) get_admin()->id);
 
         $this->assertArrayHasKey('html', $result);
         $this->assertStringContainsString('Q&amp;A &lt;b&gt;', $result['html']);
         $this->assertStringNotContainsString('&amp;amp;', $result['html']);
         $this->assertStringNotContainsString('<b>', $result['html']);
+
+        // Someone who may view the report but not manage it is told nothing: the block goes away.
+        $studentrole = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        assign_capability('block/configurable_reports:viewreports', CAP_ALLOW, $studentrole, \context_system::instance());
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $this->assertTrue(chart_block::can_view(chart_definition::get($chartid), (int) $course->id, (int) $student->id));
+        $this->assertSame(['hide' => true], chart_block::load($chartid, (int) $course->id, (int) $student->id));
     }
 }

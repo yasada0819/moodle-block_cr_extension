@@ -101,7 +101,6 @@ class chart_block {
      * @return array ['html' => string] or ['hide' => true]
      */
     public static function load(int $chartid, int $courseid, int $userid): array {
-        global $OUTPUT;
         $chart = chart_definition::get($chartid);
         if (!$chart || !self::can_view($chart, $courseid, $userid)) {
             return ['hide' => true];
@@ -116,7 +115,8 @@ class chart_block {
             // The SQL failed, or the chart uses a column the report no longer returns.
             // Only the people who manage the report learn why; others just do not see it.
             if ($e->errorcode !== 'reportnotavailable' && self::can_manage($chart, $userid)) {
-                return ['html' => $OUTPUT->notification(s($e->getMessage()), 'info', false)];
+                // Not $OUTPUT->notification(): the renderer of AJAX requests prints nothing for it.
+                return ['html' => html_writer::div(s($e->getMessage()), 'alert alert-warning mb-0')];
             }
             return ['hide' => true];
         }
