@@ -41,7 +41,7 @@ class report_settings_form extends \moodleform {
             $mform->setType($field, PARAM_INT);
         }
         $mform->addElement('advcheckbox', 'showtable', get_string('showtable', 'block_cr_extension'));
-        $mform->setDefault('showtable', 1);
+        $mform->setDefault('showtable', 0);
         $this->add_action_buttons();
     }
 }

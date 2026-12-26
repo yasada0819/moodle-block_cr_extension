@@ -122,6 +122,7 @@ $string['groupcol'] = 'グループ列';
 $string['groupcol_help'] = '任意。この列の値が同じ点を1つのグループとして色分けし、凡例にも表示します。';
 $string['height'] = '高さ（px）';
 $string['hiddensuffix'] = '（非表示）';
+$string['hidenocharts'] = 'グラフのないレポートを隠す（{$a} 件）';
 $string['histogram'] = 'ヒストグラム（棒の間をあけない）';
 $string['labelcol'] = 'ラベル列';
 $string['labelcol_help'] = 'グラフのラベル（レーダーの軸）にする列です。同じラベルの行は集計されます。';

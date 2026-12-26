@@ -35,7 +35,7 @@ class report_settings {
     public const TABLE = 'block_cr_extension_report';
 
     /**
-     * Settings of a report, with defaults filled in.
+     * Settings of a report, with defaults filled in: a report whose settings were never saved shows only its charts.
      *
      * @param int $reportid
      * @return stdClass showtable
@@ -44,7 +44,7 @@ class report_settings {
         global $DB;
         $record = $DB->get_record(self::TABLE, ['reportid' => $reportid]);
         return (object) [
-            'showtable' => $record ? (bool) $record->showtable : true,
+            'showtable' => $record ? (bool) $record->showtable : false,
         ];
     }
 
