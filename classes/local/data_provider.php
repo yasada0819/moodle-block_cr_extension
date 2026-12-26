@@ -109,9 +109,12 @@ class data_provider {
      * @param int $userid
      * @param int[]|null $onlyids Check only these reports (null: every report in scope).
      *        Lets callers skip the permission check of reports that have nothing to show.
+     * @param bool $includehidden Include reports hidden in Configurable Reports. Its permission check
+     *        lets only the people who manage a hidden report view it.
      * @return array reportid => name
      */
-    public static function get_available_reports(int $courseid, int $userid, ?array $onlyids = null): array {
+    public static function get_available_reports(int $courseid, int $userid, ?array $onlyids = null,
+            bool $includehidden = true): array {
         global $DB;
         if ($onlyids !== null && !$onlyids) {
             return [];
@@ -124,6 +127,9 @@ class data_provider {
             [$insql, $inparams] = $DB->get_in_or_equal(array_map('intval', $onlyids), SQL_PARAMS_NAMED, 'rid');
             $where .= " AND id $insql";
             $params += $inparams;
+        }
+        if (!$includehidden) {
+            $where .= " AND visible = 1";
         }
         $records = $DB->get_records_select('block_configurable_reports', $where, $params, 'name ASC');
 

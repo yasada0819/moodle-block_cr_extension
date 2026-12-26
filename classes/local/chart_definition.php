@@ -67,33 +67,15 @@ class chart_definition {
     }
 
     /**
-     * Number of charts per report.
+     * Ids of the reports that have at least one chart.
      *
-     * @param int[] $reportids
-     * @param bool $includehidden
-     * @return array reportid => count
-     */
-    public static function count_by_report(array $reportids, bool $includehidden = true): array {
-        global $DB;
-        if (!$reportids) {
-            return [];
-        }
-        [$insql, $params] = $DB->get_in_or_equal($reportids);
-        $where = $includehidden ? '' : ' AND visible = 1';
-        return $DB->get_records_sql_menu(
-            "SELECT reportid, COUNT(1) FROM {" . self::TABLE . "} WHERE reportid $insql{$where} GROUP BY reportid",
-            $params
-        );
-    }
-
-    /**
-     * Ids of the reports that have at least one chart, hidden or not.
-     *
+     * @param bool $includehidden Count hidden charts too.
      * @return int[]
      */
-    public static function report_ids_with_charts(): array {
+    public static function report_ids_with_charts(bool $includehidden = true): array {
         global $DB;
-        return array_map('intval', $DB->get_fieldset_sql('SELECT DISTINCT reportid FROM {' . self::TABLE . '}'));
+        $where = $includehidden ? '' : ' WHERE visible = 1';
+        return array_map('intval', $DB->get_fieldset_sql('SELECT DISTINCT reportid FROM {' . self::TABLE . '}' . $where));
     }
 
     /**
