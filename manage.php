@@ -125,6 +125,7 @@ $table = new html_table();
 $table->head = [
     get_string('report', 'block_cr_extension'),
     get_string('charts', 'block_cr_extension'),
+    get_string('permissions', 'block_cr_extension'),
     get_string('actions'),
 ];
 $table->attributes['class'] = 'generaltable';
@@ -163,7 +164,12 @@ foreach ($reports as $report) {
         $name = html_writer::span($name . ' ' . get_string('hiddensuffix', 'block_cr_extension'), 'dimmed_text',
             ['title' => get_string('reporthidden', 'block_cr_extension')]);
     }
-    $table->data[] = [$name, $charts, $actions];
+    // Who may view it: set in Configurable Reports, only shown here.
+    $permissions = \block_cr_extension\local\permission_summary::render($report) .
+        html_writer::link(new moodle_url('/blocks/configurable_reports/editcomp.php',
+            ['id' => $report->id, 'comp' => 'permissions']), get_string('editpermissions', 'block_cr_extension'), ['class' => 'small']);
+    $table->data[] = [$name, $charts, $permissions, $actions];
 }
+echo html_writer::tag('p', get_string('permissions_desc', 'block_cr_extension'), ['class' => 'text-muted small']);
 echo html_writer::table($table);
 echo $OUTPUT->footer();

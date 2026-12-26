@@ -39,6 +39,7 @@ $delete = optional_param('delete', 0, PARAM_INT);
 $confirm = optional_param('confirm', 0, PARAM_BOOL);
 $charttype = optional_param('charttype', '', PARAM_ALPHA);
 $show = optional_param('show', -1, PARAM_INT);
+$returnto = optional_param('returnto', '', PARAM_ALPHA);
 
 require_login();
 $report = access::require_manage_report($reportid);
@@ -54,6 +55,9 @@ if ((int) $course->id !== (int) SITEID) {
 $context = access::course_context((int) $course->id);
 
 $manageurl = new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => $course->id]);
+// Where saving and cancelling go: the chart, when its settings were opened from there.
+$returnurl = $id && $returnto === 'view' ?
+    new moodle_url('/blocks/cr_extension/view.php', ['id' => $reportid, 'courseid' => $course->id, 'chartid' => $id]) : $manageurl;
 $PAGE->set_url(new moodle_url('/blocks/cr_extension/edit.php', ['reportid' => $reportid, 'id' => $id, 'courseid' => $course->id]));
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
@@ -144,12 +148,13 @@ $form = new chart_form(null, [
     'courseid' => (int) $course->id,
     'id' => $id,
     'charttype' => $charttype,
+    'returnto' => $returnto,
     'columns' => $options,
     'seriescount' => count($config['series'] ?? []),
 ]);
 
 if ($form->is_cancelled()) {
-    redirect($manageurl);
+    redirect($returnurl);
 }
 if ($data = $form->get_data()) {
     $newconfig = $typeclass::form_to_config($data);
@@ -158,7 +163,7 @@ if ($data = $form->get_data()) {
         $newconfig[\block_cr_extension\local\legacy_migrator::SOURCE_KEY] = $config[\block_cr_extension\local\legacy_migrator::SOURCE_KEY];
     }
     chart_definition::save($reportid, $charttype, $data->name, $newconfig, $id, !empty($data->visible));
-    redirect($manageurl, get_string('chartsaved', 'block_cr_extension'), null, \core\output\notification::NOTIFY_SUCCESS);
+    redirect($returnurl, get_string('chartsaved', 'block_cr_extension'), null, \core\output\notification::NOTIFY_SUCCESS);
 }
 
 if ($chart) {
