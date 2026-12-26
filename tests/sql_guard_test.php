@@ -147,4 +147,17 @@ final class sql_guard_test extends \basic_testcase {
     public function test_parse_columns(string $sql, array $expected): void {
         $this->assertSame($expected, sql_columns::parse($sql));
     }
+
+    /**
+     * The LIKE that Configurable Reports builds for a text filter is accepted on its own database, and
+     * PostgreSQL's reading of backslashes does not open a way around the check.
+     */
+    public function test_text_filter_like(): void {
+        $this->assertTrue(data_provider::is_read_only("SELECT 1 FROM t WHERE a ILIKE :p ESCAPE '\\'", 'postgres'));
+        $this->assertTrue(data_provider::is_read_only(
+            "SELECT 1 FROM t WHERE a LIKE :p COLLATE utf8mb4_unicode_ci ESCAPE '\\\\'", 'mysql'));
+        $this->assertFalse(data_provider::is_read_only("SELECT 1 FROM t WHERE a = '\\'; DELETE FROM u -- '", 'postgres'));
+        $this->assertFalse(data_provider::is_read_only("SELECT 'a\\' AS a, E'\\'' AS b INTO newtable -- '", 'postgres'));
+        $this->assertFalse(data_provider::is_read_only("SELECT 'x\\' , 1 FROM t; DELETE FROM u; -- '", 'mysql'));
+    }
 }

@@ -56,6 +56,25 @@ if ((int) $course->id === (int) SITEID) {
 }
 $context = access::course_context((int) $course->id);
 
+$baseurl = new moodle_url('/blocks/cr_extension/view.php', ['id' => $id, 'courseid' => $course->id]);
+$PAGE->set_url($chartid ? new moodle_url($baseurl, ['chartid' => $chartid]) : $baseurl);
+$PAGE->set_context($context);
+
+// Filters. Configurable Reports reads their values from the request when it prepares the SQL.
+$filters = [];
+$filterform = null;
+if ($filterreport = data_provider::get_filtered_report($id, (int) $course->id, (int) $USER->id)) {
+    $filterform = new \block_cr_extension\form\filter_form(new moodle_url('/blocks/cr_extension/view.php'),
+        ['report' => $filterreport, 'id' => $id, 'courseid' => $course->id, 'chartid' => $chartid], 'get');
+    if ($filterform->is_cancelled()) {
+        redirect($PAGE->url);
+    }
+    if ($filterform->is_submitted()) {
+        redirect(new moodle_url($PAGE->url, $filterform->get_submitted_filters()));
+    }
+    $filters = $filterform->get_filter_params();
+}
+
 // Permission check, SQL preparation and execution all happen here.
 $data = data_provider::get_dataset($id, (int) $course->id, (int) $USER->id);
 $reportname = format_string($report->name, true, ['context' => $context]);
@@ -72,10 +91,10 @@ foreach ($charts as $chart) {
     }
 }
 
-$baseurl = new moodle_url('/blocks/cr_extension/view.php', ['id' => $id, 'courseid' => $course->id]);
+// The links of this page keep the filters.
+$baseurl->params($filters);
 $url = $current ? new moodle_url($baseurl, ['chartid' => $current->id]) : $baseurl;
 $PAGE->set_url($url);
-$PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
 $PAGE->set_title($reportname);
 $PAGE->set_heading(format_string($course->fullname));
@@ -85,6 +104,17 @@ echo $OUTPUT->header();
 echo $OUTPUT->heading($reportname);
 if (trim($report->summary ?? '') !== '') {
     echo $OUTPUT->box(format_text($report->summary, $report->summaryformat ?? FORMAT_HTML, ['context' => $context]));
+}
+
+if ($filterform) {
+    // Closed until it is in use.
+    echo html_writer::tag('details',
+        html_writer::tag('summary', get_string('filters', 'block_cr_extension'), ['class' => 'fw-bold mb-2']) .
+        $filterform->render(),
+        ['class' => 'border rounded p-3 mb-3'] + ($filters ? ['open' => 'open'] : []));
+    if ($filters) {
+        echo $OUTPUT->notification(get_string('filtered', 'block_cr_extension'), 'info', false);
+    }
 }
 
 // Straight to a chart's settings, and back here afterwards.
@@ -121,7 +151,7 @@ if ($charts && !$data->is_empty()) {
 
 // Rows.
 if ($data->is_empty()) {
-    echo $OUTPUT->notification(get_string('nodata', 'block_cr_extension'), 'info', false);
+    echo $OUTPUT->notification(get_string($filters ? 'nodatafiltered' : 'nodata', 'block_cr_extension'), 'info', false);
     // No chart is drawn, but the one asked for can still be edited.
     echo $current ? html_writer::div($editlink($current), 'mb-3') : '';
 } else if ($settings->showtable) {
@@ -136,7 +166,7 @@ if ($data->is_empty()) {
 }
 
 $links = [html_writer::link(new moodle_url('/blocks/configurable_reports/viewreport.php',
-    ['id' => $id, 'courseid' => $course->id]), get_string('viewincr', 'block_cr_extension'))];
+    ['id' => $id, 'courseid' => $course->id] + $filters), get_string('viewincr', 'block_cr_extension'))];
 if ($canmanage) {
     $links[] = html_writer::link(new moodle_url('/blocks/cr_extension/manage.php', ['courseid' => $course->id]),
         get_string('managecharts', 'block_cr_extension'));
