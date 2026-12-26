@@ -252,7 +252,7 @@ abstract class base {
     protected static function require_column(dataset $data, string $alias): string {
         $column = $data->find_column($alias);
         if ($column === null) {
-            throw new moodle_exception('columnnotfound', 'block_cr_extension', '', s($alias));
+            throw new moodle_exception('columnnotfound', 'block_cr_extension', '', $alias);
         }
         return $column;
     }

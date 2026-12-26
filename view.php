@@ -105,7 +105,7 @@ if ($charts && !$data->is_empty()) {
             echo chart_definition::render($chart, $data, $reportname);
         } catch (moodle_exception $e) {
             if ($canmanage) {
-                echo $OUTPUT->notification(format_string($chart->name) . ': ' . $e->getMessage(), 'warning', false);
+                echo $OUTPUT->notification(format_string($chart->name) . ': ' . s($e->getMessage()), 'warning', false);
             }
         }
     }

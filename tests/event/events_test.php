@@ -198,11 +198,16 @@ final class events_test extends \advanced_testcase {
 
         $sink = $this->redirectEvents();
         $result = report_copier::copy((int) $report->id, (int) $dest->id, (int) get_admin()->id);
-        $events = $sink->get_events();
+        // Configurable Reports 5.3.3 also gets its own report_created for the copy.
+        $events = array_values(array_filter($sink->get_events(),
+            static fn($e) => strpos(get_class($e), 'block_cr_extension\\') === 0));
+        $crcreated = array_filter($sink->get_events(),
+            static fn($e) => get_class($e) === 'block_configurable_reports\\event\\report_created');
         $sink->close();
 
         $this->assertSame(report_copier::COPIED, $result);
-        $this->assertCount(1, $events);
+        $this->assertCount(1, $events, 'one report_copied, no chart_created');
+        $this->assertCount(class_exists('\\block_configurable_reports\\event\\report_created') ? 1 : 0, $crcreated);
         $event = reset($events);
         $this->assertInstanceOf(report_copied::class, $event);
         $this->assertEquals(\context_course::instance($dest->id), $event->get_context());

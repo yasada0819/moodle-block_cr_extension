@@ -72,8 +72,22 @@ final class sql_guard_test extends \basic_testcase {
             'dollar quote (postgres)' => ["SELECT \$\$ ' \$\$; DELETE FROM t; -- '", false],
             'select into a table' => ['SELECT * INTO newtable FROM {user}', false],
             'into outfile' => ["SELECT * FROM {user} INTO OUTFILE '/tmp/u'", false],
+            'mariadb executable comment' => ["SELECT id FROM t /*M! INTO OUTFILE '/tmp/u' */", false],
+            'double dash without a space (mysql)' => ["SELECT 1 --1 INTO OUTFILE '/tmp/u'", false],
+            'carriage return ends a comment (postgres)' => ["SELECT 1 AS a -- note\rINTO newtable", false],
+            'nested comment (postgres)' => ["SELECT 1 AS a /* /* */ ' */ INTO newtable -- '", false],
+            'overlapping comment markers' => ["SELECT 1 AS a /* /*/ ' */ */ INTO newtable -- '", false],
+            'escape string (postgres)' => ["SELECT 'a\\' AS a, E'\\'' AS b INTO newtable -- '", false],
+            'windows line ends' => ["SELECT id -- note\r\nFROM {user} -- end\r\n", true],
+            'leading comment without a space' => ["--note\nSELECT 1", true],
+            'comment banner' => ['/*+++ title +++*/ SELECT 1', true],
+            'statement names as aliases' => ['SELECT x.lock, 1 AS copy, 2 AS cluster FROM x', true],
+            'copy as a second statement' => ["SELECT 1; COPY t TO '/tmp/u'", false],
             'unclosed string' => ["SELECT 'open", false],
             'unclosed comment' => ['SELECT 1 /* open', false],
+            'mysql executable comment' => ["SELECT * FROM {user} /*!50000 INTO OUTFILE '/tmp/u' */", false],
+            'mysql optimizer hint' => ['SELECT /*+ MAX_EXECUTION_TIME(1) */ id FROM {user}', false],
+            'ordinary block comment' => ['SELECT /* plain note */ id FROM {user}', true],
         ];
     }
 
@@ -87,6 +101,16 @@ final class sql_guard_test extends \basic_testcase {
     #[DataProvider('read_only_provider')]
     public function test_is_read_only(string $sql, bool $expected): void {
         $this->assertSame($expected, data_provider::is_read_only($sql));
+    }
+
+    /**
+     * "--x" is a comment on PostgreSQL, whatever it says, and an expression on MySQL.
+     */
+    public function test_double_dash_depends_on_the_database(): void {
+        $sql = "SELECT 1 AS a --don't UPDATE; this\n, 2 AS b";
+        $this->assertTrue(data_provider::is_read_only($sql, 'postgres'));
+        $this->assertFalse(data_provider::is_read_only($sql, 'mysql'));
+        $this->assertFalse(data_provider::is_read_only($sql));
     }
 
     /**

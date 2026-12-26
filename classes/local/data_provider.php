@@ -207,9 +207,10 @@ class data_provider {
         $prepared = $reportclass->prepare_sql($querysql);
         [$sql, $params] = is_array($prepared) ? $prepared : [$prepared, []];
 
-        // Charts only ever read. Configurable Reports can run INSERT/CREATE when SQL execution
-        // is enabled site-wide; this block must never trigger that path.
-        if (!self::is_read_only($sql)) {
+        // Charts only ever read. Configurable Reports can run INSERT/CREATE when its SQL security
+        // setting is off; refuse any statement that is not plainly a single read (see is_read_only()
+        // for what a keyword check can and cannot catch).
+        if (!self::is_read_only($sql, $DB->get_dbfamily())) {
             throw new moodle_exception('querynotallowed', 'block_cr_extension');
         }
 
@@ -239,28 +240,56 @@ class data_provider {
         return sql_columns::parse($components['customsql']['config']->querysql ?? '');
     }
 
-    /** @var string Keywords that change data or schema, or write files. */
-    protected const WRITE_KEYWORDS = '~\b(INSERT|UPDATE|DELETE|MERGE|UPSERT|REPLACE\s+INTO|INTO|DROP|ALTER|CREATE|TRUNCATE|RENAME' .
-        '|GRANT|REVOKE|CALL|EXEC|EXECUTE|COPY|LOCK|LOAD\s+DATA|HANDLER|VACUUM|REINDEX|CLUSTER)\b~i';
+    /**
+     * @var string Keywords that change data or schema, or write files, inside a statement that starts
+     * with SELECT or WITH (or right after one: SQL Server needs no semicolon between statements).
+     * Statements that can only stand on their own (COPY, LOCK, VACUUM, ...) are stopped by the
+     * semicolon check, so their names stay usable as column aliases.
+     */
+    protected const WRITE_KEYWORDS = '~\b(INSERT|UPDATE|DELETE|MERGE|REPLACE\s+INTO|INTO|DROP|ALTER|CREATE|TRUNCATE' .
+        '|GRANT|REVOKE|EXEC|EXECUTE)\b~i';
 
     /**
      * Whether the SQL is a single read-only statement starting with SELECT or WITH.
      *
      * Strings, quoted names and comments are blanked out first, so a keyword or a semicolon
-     * inside them neither blocks a harmless report nor hides a statement. Databases read them
-     * differently (backslash escapes and # comments in MySQL, $$ strings in PostgreSQL), so the
-     * SQL must be read-only under every reading; anything left unclosed is refused.
+     * inside them neither blocks a harmless report nor hides a statement. MySQL / MariaDB and
+     * PostgreSQL read them differently (see code_only()), so the SQL must be read-only under
+     * every reading. Refused outright: anything left unclosed, comments that MySQL or MariaDB
+     * execute, optimizer hints, and comments that end in different places on different databases.
+     *
+     * This is a second line of defence, not a sandbox: a keyword check cannot see writes made
+     * by calling functions (PostgreSQL setval(), lo_import(), dblink_exec(), ...). The first line
+     * is Configurable Reports' own checks and who may write report SQL; for a hard guarantee,
+     * the database user would have to be read-only.
      *
      * @param string $sql
+     * @param string|null $dbfamily $DB->get_dbfamily() of the database that will run it. "--x" (no
+     *        space) is a comment everywhere but in MySQL, so that reading is skipped for the others.
+     *        Null: be read-only on all of them.
      * @return bool
      */
-    public static function is_read_only(string $sql): bool {
-        foreach ([false, true] as $backslash) {
-            foreach ([false, true] as $hash) {
-                foreach ([false, true] as $dollar) {
-                    $code = self::code_only($sql, $backslash, $hash, $dollar);
-                    if ($code === null || !self::code_is_read_only($code)) {
-                        return false;
+    public static function is_read_only(string $sql, ?string $dbfamily = null): bool {
+        // Only try the readings that make a difference for this SQL.
+        $backslashes = strpos($sql, '\\') === false ? ['none'] : ['none', 'all', 'estring'];
+        $hashes = strpos($sql, '#') === false ? [false] : [false, true];
+        $dollars = strpos($sql, '$') === false ? [false] : [false, true];
+        $mysqldashes = in_array($dbfamily, [null, 'mysql'], true) && preg_match('~--[^\s]~', $sql) ? [false, true] : [false];
+        foreach ($backslashes as $backslash) {
+            foreach ($hashes as $hash) {
+                foreach ($dollars as $dollar) {
+                    foreach ($mysqldashes as $mysqldash) {
+                        $code = self::code_only($sql, $backslash, $hash, $dollar, $mysqldash);
+                        if ($code === null) {
+                            return false;
+                        }
+                        if ($mysqldash && strpos(ltrim($code), '--') === 0) {
+                            // Starts with "--x": a syntax error in MySQL, so this reading never runs.
+                            continue;
+                        }
+                        if (!self::code_is_read_only($code)) {
+                            return false;
+                        }
                     }
                 }
             }
@@ -290,12 +319,14 @@ class data_provider {
      * The SQL with every string, quoted name and comment replaced by a space, in one pass.
      *
      * @param string $sql
-     * @param bool $backslash A backslash escapes the next character inside quotes (MySQL).
+     * @param string $backslash Where a backslash escapes the next character: 'none' (standard SQL),
+     *        'all' (MySQL: in strings, not in `names`) or 'estring' (PostgreSQL: only in E'...').
      * @param bool $hash # starts a comment to the end of the line (MySQL).
      * @param bool $dollar $tag$ ... $tag$ is a string (PostgreSQL).
-     * @return string|null Null when a string or comment is not closed.
+     * @param bool $mysqldash -- starts a comment only when a space follows (MySQL: 1--1 is 2).
+     * @return string|null Null when a string or comment is not closed, or a comment is refused.
      */
-    protected static function code_only(string $sql, bool $backslash, bool $hash, bool $dollar): ?string {
+    protected static function code_only(string $sql, string $backslash, bool $hash, bool $dollar, bool $mysqldash): ?string {
         $out = '';
         $len = strlen($sql);
         $i = 0;
@@ -303,12 +334,14 @@ class data_provider {
             $c = $sql[$i];
             $two = substr($sql, $i, 2);
             if ($c === "'" || $c === '"' || $c === '`') {
+                $escapes = ($backslash === 'all' && $c !== '`') || ($backslash === 'estring' && $c === "'" &&
+                    preg_match('~(?<![A-Za-z0-9_$\x80-\xff])E$~i', substr($sql, max(0, $i - 2), min(2, $i))));
                 $j = $i + 1;
                 while (true) {
                     if ($j >= $len) {
                         return null;
                     }
-                    if ($backslash && $sql[$j] === '\\') {
+                    if ($escapes && $sql[$j] === '\\') {
                         $j += 2;
                         continue;
                     }
@@ -323,13 +356,30 @@ class data_provider {
                 }
                 $out .= ' ';
                 $i = $j + 1;
+            } else if ($two === '--' && $mysqldash && $i + 2 < $len && !ctype_space($sql[$i + 2])) {
+                $out .= $two;
+                $i += 2;
             } else if ($two === '--' || ($hash && $c === '#')) {
                 $j = strpos($sql, "\n", $i);
+                $end = $j === false ? $len : $j;
+                // PostgreSQL also ends the comment at a lone carriage return; MySQL does not.
+                if (strpos(rtrim(substr($sql, $i, $end - $i), "\r"), "\r") !== false) {
+                    return null;
+                }
                 $out .= ' ';
                 $i = $j === false ? $len : $j + 1;
             } else if ($two === '/*') {
+                // MySQL and MariaDB run the body of /*! ... */, MariaDB that of /*M! ... */, and
+                // /*+ ... */ holds optimizer hints (but a /*+++ banner +++*/ is only a comment).
+                if (preg_match('~\G/\*(M?!|\+(?!\+))~i', $sql, $m, 0, $i)) {
+                    return null;
+                }
                 $j = strpos($sql, '*/', $i + 2);
                 if ($j === false) {
+                    return null;
+                }
+                // PostgreSQL nests comments, MySQL does not: they would end in different places.
+                if (strpos(substr($sql, $i + 2, $j - $i - 1), '/*') !== false) {
                     return null;
                 }
                 $out .= ' ';

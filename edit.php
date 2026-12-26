@@ -123,7 +123,7 @@ try {
     $columns = data_provider::get_columns($reportid, (int) $course->id, (int) $USER->id);
 } catch (moodle_exception $e) {
     $columns = [];
-    $columnerror = $e->getMessage();
+    $columnerror = s($e->getMessage());
 }
 // Column names come from the report's SQL aliases, which the report's author chooses, and
 // core's select template prints option labels unescaped: escape the label, keep the raw value.

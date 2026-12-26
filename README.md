@@ -26,7 +26,7 @@ In December 2026, following the approach of [block_cr_charts](https://pukunui.co
 ## Requirements
 
 - Moodle 4.5 or later
-- `block_configurable_reports` (5.2 or 5.3.3)
+- `block_configurable_reports` (5.2, 5.3.3 or 5.3.4)
 
 ## Installation
 
@@ -58,7 +58,7 @@ There is no capability of its own; Configurable Reports' capabilities are used.
 | Manage dashboards | `managereports` (dashboards belong to the course, not to a report owner) |
 | Copy reports into a course | `managereports` in the destination, and manage rights on the source report |
 
-This plugin only runs a report whose SQL is a single `SELECT` / `WITH` statement, even when Configurable Reports' "SQL security" setting (`block_configurable_reports | sqlsecurity`) is off and Configurable Reports itself would run statements that change data. Such reports get no chart, and they cannot be copied to another course.
+This plugin only runs a report whose SQL is a single `SELECT` / `WITH` statement, even on a site where Configurable Reports itself may run statements such as `INSERT` or `CREATE` (its "SQL security" setting, `block_configurable_reports | sqlsecurity`, is off and `$CFG->block_configurable_reports_enable_sql_execution` is on in `config.php`). Such reports get no chart, and they cannot be copied to another course. This check looks at the SQL text, so it cannot see changes made by calling database functions: it is a second line of defence. The first is Configurable Reports' own SQL checks and who may write report SQL.
 
 Hidden charts are seen only by people who may manage their report; hidden dashboards only by people with `managereports`. In a dashboard, cells the viewer may not see are left empty, so the other cells keep their columns.
 
@@ -101,7 +101,7 @@ page / block ──▶ data_provider ──▶ chart builder ──▶ Chart.js 
 
 ### Tests
 
-PHPUnit tests are in `tests/`. Some run against the installed Configurable Reports, so run them with the version you deploy (they pass with 5.2 and 5.3.3):
+PHPUnit tests are in `tests/`. Some run against the installed Configurable Reports, so run them with the version you deploy (they pass with 5.2, 5.3.3 and 5.3.4):
 
 ```
 vendor/bin/phpunit --testsuite block_cr_extension_testsuite

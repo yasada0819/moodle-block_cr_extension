@@ -298,7 +298,7 @@ class chart_definition {
     protected static function render_tiles(stdClass $chart, array $config, dataset $data): string {
         $tilecol = $data->find_column((string) $config['tilecol']);
         if ($tilecol === null) {
-            throw new \moodle_exception('columnnotfound', 'block_cr_extension', '', s($config['tilecol']));
+            throw new \moodle_exception('columnnotfound', 'block_cr_extension', '', $config['tilecol']);
         }
         $tiles = chart\tiler::split($data, $tilecol);
         $total = count($tiles);
@@ -347,7 +347,7 @@ class chart_definition {
     public static function build(stdClass $chart, dataset $data): array {
         $class = self::types()[$chart->charttype] ?? null;
         if (!$class) {
-            throw new \moodle_exception('unknowncharttype', 'block_cr_extension', '', s($chart->charttype));
+            throw new \moodle_exception('unknowncharttype', 'block_cr_extension', '', $chart->charttype);
         }
         return $class::build_from_config($data, self::config($chart));
     }
