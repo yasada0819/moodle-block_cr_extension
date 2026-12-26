@@ -68,7 +68,7 @@ Hidden charts are seen only by people who may manage their report; hidden dashbo
 
 ## Known limits
 
-- `%%FILTER_*%%` placeholders get no value: there is no filter UI yet.
+- Filters (`%%FILTER_*%%`) work on the view page only, and need Configurable Reports 5.3.3 or later. Blocks and dashboards show unfiltered data. The values are kept in the page URL.
 - `%%COURSEID%%` is the course of the page that shows the chart. On the Dashboard (/my) and site-level pages, that is the site, so course reports copied there return no rows.
 - No caching: each view runs the report's SQL. Dashboards and one-chart blocks load after the page, one report at a time, so heavy SQL does not hold up the page.
 

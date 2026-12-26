@@ -175,6 +175,52 @@ class data_provider {
     }
 
     /**
+     * Whether the installed Configurable Reports applies filters in prepare_sql() (5.3.3 and later).
+     *
+     * @return bool
+     */
+    public static function has_sql_filters(): bool {
+        global $CFG;
+        $file = $CFG->dirroot . '/blocks/configurable_reports/filter.class.php';
+        if (!file_exists($file)) {
+            return false;
+        }
+        require_once($file);
+        return method_exists('filter_base', 'execute_for_sql_report');
+    }
+
+    /**
+     * The report with its filters, for showing the filter form.
+     *
+     * The values are not handled here: Configurable Reports 5.3.3 and later reads the filter_* parameters of the
+     * request itself in prepare_sql(). Version 5.2 does not, so there is no form to show with it.
+     *
+     * @param int $reportid
+     * @param int $courseid Course of the page.
+     * @param int $userid
+     * @return \report_sql|null Null when the user may not view the report, it has no filters, or they would have no effect.
+     */
+    public static function get_filtered_report(int $reportid, int $courseid, int $userid): ?\report_sql {
+        global $DB;
+        self::require_cr();
+        if (!self::has_sql_filters()) {
+            return null;
+        }
+        $record = $DB->get_record('block_configurable_reports', ['id' => $reportid, 'type' => 'sql']);
+        $scope = $record ? self::resolve_scope($record, $courseid) : null;
+        if (!$scope) {
+            return null;
+        }
+        [$report, $context] = $scope;
+        $reportclass = new \report_sql($report);
+        if (!self::can_view($reportclass, $userid, $context)) {
+            return null;
+        }
+        $components = cr_unserialize($report->components);
+        return empty($components['filters']['elements']) ? null : $reportclass;
+    }
+
+    /**
      * Run a report for a user and return its raw rows.
      *
      * @param int $reportid
@@ -278,6 +324,11 @@ class data_provider {
     public static function is_read_only(string $sql, ?string $dbfamily = null): bool {
         // Only try the readings that make a difference for this SQL.
         $backslashes = strpos($sql, '\\') === false ? ['none'] : ['none', 'all', 'estring'];
+        if ($dbfamily === 'postgres') {
+            // Moodle insists on standard_conforming_strings, so a backslash is an ordinary character outside E'...'.
+            // The ESCAPE '\' that sql_like() adds for a text filter would look unclosed when read as MySQL does.
+            $backslashes = array_values(array_diff($backslashes, ['all']));
+        }
         $hashes = strpos($sql, '#') === false ? [false] : [false, true];
         $dollars = strpos($sql, '$') === false ? [false] : [false, true];
         $mysqldashes = in_array($dbfamily, [null, 'mysql'], true) && preg_match('~--[^\s]~', $sql) ? [false, true] : [false];
