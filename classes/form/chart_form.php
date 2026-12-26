@@ -54,6 +54,8 @@ class chart_form extends \moodleform {
         }
         $mform->addElement('hidden', 'charttype', $this->_customdata['charttype']);
         $mform->setType('charttype', PARAM_ALPHA);
+        $mform->addElement('hidden', 'returnto', $this->_customdata['returnto'] ?? '');
+        $mform->setType('returnto', PARAM_ALPHA);
 
         $mform->addElement('text', 'name', get_string('chartname', 'block_cr_extension'), ['size' => 50]);
         $mform->setType('name', PARAM_TEXT);

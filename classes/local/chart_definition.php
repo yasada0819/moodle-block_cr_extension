@@ -217,10 +217,11 @@ class chart_definition {
      * @param stdClass $chart
      * @param dataset $data
      * @param string $reportname Used in the image file name.
+     * @param string $actions HTML of extra buttons, before the ones that save an image.
      * @return string HTML
      * @throws \moodle_exception
      */
-    public static function render(stdClass $chart, dataset $data, string $reportname = ''): string {
+    public static function render(stdClass $chart, dataset $data, string $reportname = '', string $actions = ''): string {
         $config = self::config($chart);
         $name = format_string($chart->name);
         $tilealias = (string) ($config['tilecol'] ?? '');
@@ -248,7 +249,7 @@ class chart_definition {
         return \html_writer::start_div('block-cr-extension-chartwrap mb-3') .
             \html_writer::tag('h4', $name, ['class' => 'h5 mt-3 cr-chart-title']) .
             $body .
-            \html_writer::div($buttons, 'mt-1 text-end') .
+            \html_writer::div($actions . $buttons, 'mt-1 text-end') .
             \html_writer::end_div();
     }
 

@@ -87,6 +87,12 @@ if (trim($report->summary ?? '') !== '') {
     echo $OUTPUT->box(format_text($report->summary, $report->summaryformat ?? FORMAT_HTML, ['context' => $context]));
 }
 
+// Straight to a chart's settings, and back here afterwards.
+$editlink = static fn(stdClass $chart): string => $canmanage ? html_writer::link(
+    new moodle_url('/blocks/cr_extension/edit.php',
+        ['reportid' => $id, 'id' => $chart->id, 'courseid' => $course->id, 'returnto' => 'view']),
+    get_string('editchart', 'block_cr_extension'), ['class' => 'btn btn-outline-secondary btn-sm me-1']) : '';
+
 // Charts. Inserted as built, never through format_text(), which strips canvas.
 if ($charts && !$data->is_empty()) {
     if (count($charts) > 1) {
@@ -102,10 +108,11 @@ if ($charts && !$data->is_empty()) {
             echo $OUTPUT->notification(get_string('charthidden', 'block_cr_extension', format_string($chart->name)), 'info', false);
         }
         try {
-            echo chart_definition::render($chart, $data, $reportname);
+            echo chart_definition::render($chart, $data, $reportname, $editlink($chart));
         } catch (moodle_exception $e) {
             if ($canmanage) {
-                echo $OUTPUT->notification(format_string($chart->name) . ': ' . s($e->getMessage()), 'warning', false);
+                echo $OUTPUT->notification(format_string($chart->name) . ': ' . s($e->getMessage()), 'warning', false) .
+                    html_writer::div($editlink($chart), 'mb-3');
             }
         }
     }
@@ -115,6 +122,8 @@ if ($charts && !$data->is_empty()) {
 // Rows.
 if ($data->is_empty()) {
     echo $OUTPUT->notification(get_string('nodata', 'block_cr_extension'), 'info', false);
+    // No chart is drawn, but the one asked for can still be edited.
+    echo $current ? html_writer::div($editlink($current), 'mb-3') : '';
 } else if ($settings->showtable) {
     echo \block_cr_extension\local\table_view::render($data, $context, $page * $perpage, $perpage);
     echo $OUTPUT->paging_bar(count($data->rows), $page, $perpage, $url);

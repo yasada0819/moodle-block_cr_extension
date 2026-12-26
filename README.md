@@ -40,7 +40,7 @@ In December 2026, following the approach of [block_cr_charts](https://pukunui.co
 ## Getting started
 
 1. In a course with Configurable Reports SQL reports, add the block "Configurable Reports Extension".
-2. Follow "Manage charts and dashboards" at the bottom of the block. The management page lists the SQL reports you may manage.
+2. Follow "Manage charts and dashboards" at the bottom of the block. The management page lists the SQL reports you may manage, with their charts and who can view them (set in Configurable Reports).
 3. "Add chart" on a report: choose a chart type, then its columns.
 4. Optionally, "Add dashboard" to lay out several charts, report tables and text.
 5. In the block settings, choose what the block shows: the list, one dashboard or one chart.
