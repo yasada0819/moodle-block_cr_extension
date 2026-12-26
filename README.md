@@ -9,7 +9,7 @@ Status: alpha.
 ## Features
 
 - **Charts** for any SQL report: bar, line, bar and line, pivot, pie / doughnut, scatter / bubble, radar. Columns are chosen from pull-downs; series can be aggregated (count, sum, average, min, quartiles, median, max). Any chart can be split into tiles (one small chart per value of a column), with a shared scale.
-- **View page** for a report's charts, with one URL per chart, an optional data table, and PNG / JPEG download made in the browser.
+- **View page** for a report's charts, with one URL per chart, an optional data table (off unless switched on in the report's display settings), and PNG / JPEG download made in the browser.
 - **Dashboards**: rows of cells, each one chart, the first rows of a report, or text (Markdown or HTML).
 - **Block** with three modes: a list of the course's dashboards and charts, one dashboard, or one chart.
 - **Copy reports** (with their charts) from another course.

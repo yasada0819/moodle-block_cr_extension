@@ -129,6 +129,7 @@ $table->head = [
     get_string('actions'),
 ];
 $table->attributes['class'] = 'generaltable';
+$withoutcharts = 0;
 
 foreach ($reports as $report) {
     $items = [];
@@ -169,7 +170,26 @@ foreach ($reports as $report) {
         html_writer::link(new moodle_url('/blocks/configurable_reports/editcomp.php',
             ['id' => $report->id, 'comp' => 'permissions']), get_string('editpermissions', 'block_cr_extension'), ['class' => 'small']);
     $table->data[] = [$name, $charts, $permissions, $actions];
+    $table->rowclasses[] = $items ? '' : 'cr-report-nocharts';
+    $withoutcharts += $items ? 0 : 1;
 }
 echo html_writer::tag('p', get_string('permissions_desc', 'block_cr_extension'), ['class' => 'text-muted small']);
+if ($withoutcharts && $withoutcharts < count($reports)) {
+    // Only for this view of the page: the choice is not stored, and reloading shows everything again.
+    echo html_writer::div(
+        html_writer::empty_tag('input', ['type' => 'checkbox', 'id' => 'cr-hide-nocharts', 'class' => 'form-check-input',
+            'autocomplete' => 'off']) .
+        html_writer::label(get_string('hidenocharts', 'block_cr_extension', $withoutcharts), 'cr-hide-nocharts', true,
+            ['class' => 'form-check-label']),
+        'form-check mb-2');
+    $PAGE->requires->js_amd_inline("
+        const box = document.getElementById('cr-hide-nocharts');
+        const apply = () => document.querySelectorAll('tr.cr-report-nocharts').forEach(row => {
+            row.hidden = box.checked;
+        });
+        box.addEventListener('change', apply);
+        apply();
+    ");
+}
 echo html_writer::table($table);
 echo $OUTPUT->footer();

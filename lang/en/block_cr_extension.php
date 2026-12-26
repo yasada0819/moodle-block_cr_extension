@@ -122,6 +122,7 @@ $string['groupcol'] = 'Group column';
 $string['groupcol_help'] = 'Optional. Points with the same value in this column form one coloured group with its own legend entry.';
 $string['height'] = 'Height (px)';
 $string['hiddensuffix'] = '(hidden)';
+$string['hidenocharts'] = 'Hide reports without charts ({$a})';
 $string['histogram'] = 'Histogram (no gaps between bars)';
 $string['labelcol'] = 'Label column';
 $string['labelcol_help'] = 'The column whose values become the chart labels (radar axes). Rows with the same label are aggregated.';
