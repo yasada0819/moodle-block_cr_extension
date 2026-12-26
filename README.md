@@ -60,7 +60,7 @@ There is no capability of its own; Configurable Reports' capabilities are used.
 
 This plugin only runs a report whose SQL is a single `SELECT` / `WITH` statement, even on a site where Configurable Reports itself may run statements such as `INSERT` or `CREATE` (its "SQL security" setting, `block_configurable_reports | sqlsecurity`, is off and `$CFG->block_configurable_reports_enable_sql_execution` is on in `config.php`). Such reports get no chart, and they cannot be copied to another course. This check looks at the SQL text, so it cannot see changes made by calling database functions: it is a second line of defence. The first is Configurable Reports' own SQL checks and who may write report SQL.
 
-Hidden charts are seen only by people who may manage their report; hidden dashboards only by people with `managereports`. In a dashboard, cells the viewer may not see are left empty, so the other cells keep their columns.
+Hidden charts are seen only by people who may manage their report; hidden dashboards only by people with `managereports`. The block's list leaves out hidden dashboards, reports hidden in Configurable Reports and reports whose charts are all hidden, for managers too; they are on the management page. In a dashboard, cells the viewer may not see are left empty, so the other cells keep their columns.
 
 ## Settings
 

@@ -134,7 +134,11 @@ class block_cr_extension extends block_base {
     }
 
     /**
-     * List of reports with charts, and dashboards.
+     * List of dashboards and of reports with charts.
+     *
+     * Only what is shown: hidden dashboards, reports hidden in Configurable Reports and reports whose
+     * charts are all hidden are left out for managers too, as in the Configurable Reports block.
+     * They are on the management page.
      *
      * @param int $courseid
      * @return void
@@ -142,44 +146,35 @@ class block_cr_extension extends block_base {
     protected function content_list(int $courseid): void {
         global $USER;
         $context = access::course_context($courseid);
-        $canmanage = access::can_manage_any($context);
         $text = '';
 
         $dashboards = [];
-        foreach (dashboard::get_for_course($courseid, access::can_manage_dashboards($context)) as $dash) {
+        foreach (dashboard::get_for_course($courseid, false) as $dash) {
             $url = new moodle_url('/blocks/cr_extension/dashboard.php', ['id' => $dash->id]);
-            $dashboards[] = html_writer::link($url, format_string($dash->name, true, ['context' => $context]),
-                $dash->visible ? [] : ['class' => 'dimmed_text']);
+            $dashboards[] = html_writer::link($url, format_string($dash->name, true, ['context' => $context]));
         }
         if ($dashboards) {
             $text .= html_writer::tag('h6', get_string('dashboards', 'block_cr_extension'), ['class' => 'mb-1']) .
                 html_writer::alist($dashboards, ['class' => 'list-unstyled mb-2']);
         }
 
-        // Reports this user may view here, keeping only those with charts. Only reports that have
-        // charts at all go through Configurable Reports' permission check, which is the costly part.
-        $reports = data_provider::get_available_reports($courseid, (int) $USER->id,
-            chart_definition::report_ids_with_charts());
-        $reportids = array_keys($reports);
-        // Hidden charts count only for reports this user manages, as on view.php.
-        $manageable = access::manageable_report_ids($reportids, (int) $USER->id);
-        $visiblecounts = chart_definition::count_by_report($reportids, false);
-        $allcounts = $manageable ? chart_definition::count_by_report($manageable, true) : [];
+        // Reports this user may view here. Only reports with something to show go through
+        // Configurable Reports' permission check, which is the costly part.
         $items = [];
+        $reports = data_provider::get_available_reports($courseid, (int) $USER->id,
+            chart_definition::report_ids_with_charts(false), false);
         foreach ($reports as $reportid => $name) {
-            if (!empty($visiblecounts[$reportid]) || !empty($allcounts[$reportid])) {
-                $url = new moodle_url('/blocks/cr_extension/view.php', ['id' => $reportid, 'courseid' => $courseid]);
-                $items[] = html_writer::link($url, $name);
-            }
+            $url = new moodle_url('/blocks/cr_extension/view.php', ['id' => $reportid, 'courseid' => $courseid]);
+            $items[] = html_writer::link($url, $name);
         }
         if ($items) {
             $text .= ($dashboards ? html_writer::tag('h6', get_string('reports', 'block_cr_extension'), ['class' => 'mb-1']) : '') .
                 html_writer::alist($items, ['class' => 'list-unstyled mb-0']);
         }
-        $this->content->text = $text;
-        if ($canmanage && $text === '') {
-            $this->content->text = html_writer::span(get_string('nochartsyet', 'block_cr_extension'), 'text-muted');
+        if ($text === '' && access::can_manage_any($context)) {
+            $text = html_writer::span(get_string('nothinglisted', 'block_cr_extension'), 'text-muted');
         }
+        $this->content->text = $text;
     }
 
     /**

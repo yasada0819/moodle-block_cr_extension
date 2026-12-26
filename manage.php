@@ -157,7 +157,13 @@ foreach ($reports as $report) {
         html_writer::link($settings, get_string('displaysettings', 'block_cr_extension'), ['class' => 'btn btn-secondary btn-sm me-1']) .
         html_writer::link($view, get_string('viewallcharts', 'block_cr_extension'), ['class' => 'btn btn-secondary btn-sm']);
 
-    $table->data[] = [format_string($report->name), $charts, $actions];
+    // Hidden in Configurable Reports, where it is also shown again: not in the block's list, managers only.
+    $name = format_string($report->name, true, ['context' => $context]);
+    if (empty($report->visible)) {
+        $name = html_writer::span($name . ' ' . get_string('hiddensuffix', 'block_cr_extension'), 'dimmed_text',
+            ['title' => get_string('reporthidden', 'block_cr_extension')]);
+    }
+    $table->data[] = [$name, $charts, $actions];
 }
 echo html_writer::table($table);
 echo $OUTPUT->footer();
